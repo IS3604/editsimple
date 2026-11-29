@@ -16,8 +16,8 @@ type Candidate = { client: OpenAI; model: string; name: "groq" | "openai" };
 const GROQ_FALLBACKS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 
 function candidates(prefer?: "groq" | "openai"): Candidate[] {
-  const groq = env.groqKey ? new OpenAI({ apiKey: env.groqKey, baseURL: "https://api.groq.com/openai/v1", timeout: 60_000 }) : null;
-  const openai = env.openaiKey ? new OpenAI({ apiKey: env.openaiKey, timeout: 60_000 }) : null;
+  const groq = env.groqKey ? new OpenAI({ apiKey: env.groqKey, baseURL: "https://api.groq.com/openai/v1", timeout: 40_000, maxRetries: 0 }) : null;
+  const openai = env.openaiKey ? new OpenAI({ apiKey: env.openaiKey, timeout: 40_000, maxRetries: 1 }) : null;
   const groqList: Candidate[] = groq
     ? [...new Set([env.groqModel, ...GROQ_FALLBACKS])].map((model) => ({ client: groq, model, name: "groq" as const }))
     : [];

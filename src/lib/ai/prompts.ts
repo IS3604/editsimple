@@ -26,28 +26,38 @@ export const ScoresSchema = z.object({
   scores: z.array(z.object({ keyword: z.string(), score: z.coerce.number().int().min(0).max(100), rationale: z.string().max(260) })),
 });
 
-const ItemSchema = z.object({ title: z.string().max(60).default(""), text: z.string().max(220).default("") });
+/** Lenient string: trims and clips instead of failing validation (a long line is fixed in the editor, a failed post is not). */
+const str = (max: number, def = "") => z.preprocess((v) => (v == null ? def : typeof v === "string" ? v : String(v)), z.string()).transform((s) => s.trim().slice(0, max));
+const list = <T extends z.ZodTypeAny>(item: T, max: number) => z.preprocess((v) => (Array.isArray(v) ? v : []), z.array(item)).transform((a) => a.slice(0, max));
+
+const ItemSchema = z.preprocess(
+  (v) => (typeof v === "string" ? { title: "", text: v } : v),
+  z.object({ title: str(60), text: str(220) })
+);
 
 export const SlideCopySchema = z.object({
   kind: z.enum(SLIDE_KINDS).catch("statement"),
-  role: z.string().max(40).default("insight"),
-  kicker: z.string().max(40).default(""),
-  heading: z.string().min(2).max(110),
-  body: z.string().max(300).default(""),
-  items: z.array(ItemSchema).max(6).default([]),
-  visual_prompt: z.string().max(500).default(""),
+  role: str(40, "insight"),
+  kicker: str(40),
+  heading: str(110).refine((s) => s.length >= 2, "heading is required"),
+  body: str(300),
+  items: list(ItemSchema, 6),
+  visual_prompt: str(500),
   icon: z.enum(SLIDE_ICON_KEYS as [SlideIcon, ...SlideIcon[]]).optional().catch(undefined),
 });
 
 export const ContentSchema = z.object({
-  strategy: z.object({
-    angle: z.string().max(400),
-    audience_insight: z.string().max(400),
-    hook_options: z.array(z.string().max(120)).max(5).default([]),
-    narrative: z.array(z.string().max(90)).max(10).default([]),
-    visual_direction: z.string().max(400),
-  }),
-  slides: z.array(SlideCopySchema).min(1).max(8),
+  strategy: z.preprocess(
+    (v) => (v && typeof v === "object" ? v : {}),
+    z.object({
+      angle: str(400),
+      audience_insight: str(400),
+      hook_options: list(str(120), 5),
+      narrative: list(str(90), 10),
+      visual_direction: str(400),
+    })
+  ),
+  slides: list(SlideCopySchema, 8).refine((a) => a.length >= 1, "at least one slide"),
 });
 
 export const CaptionSchema = z.object({ body: z.string().min(20).max(2200), hashtags: z.array(z.string().max(40)).max(15) });
@@ -167,9 +177,9 @@ export function ideasPrompt(p: { niche: Niche; market: MarketCode; specialty: st
   return `Suggest 6 post topics for our client, a ${n.who}${p.specialty ? ` specialising in ${p.specialty}` : ""} whose audience is in ${r.label}${p.audience ? ` (${p.audience})` : ""}.
 ${p.clientNotes ? `Client notes from the account manager: ${p.clientNotes}` : ""}
 ${readersLine(p.niche, p.audienceType)}
-Make each topic specific and scroll-stopping (not "Tips for good health"). Mix evergreen topics with timely ones. Proven formats: ${n.formats.join("; ")}.
+Make each topic specific, accurate and scroll-stopping (not "Tips for good health"): one clear subject per topic, no mixed themes, nothing that needs invented facts. Mix evergreen topics with timely ones. Proven formats: ${n.formats.join("; ")}.
 ${p.headlines.length ? `This week's real headlines in ${r.label} (use 2–3 for timely ideas; never invent news): ${p.headlines.slice(0, 15).map((h, i) => `[${i}] ${h}`).join(" | ")}` : ""}
-For each: topic (≤ 12 words), angle (what makes it different), format, why (why this audience will save or share it).
+For each: topic (a sharp title ≤ 8 words), angle (what makes it different, ≤ 15 words), format, why (why this audience will save or share it, ≤ 15 words).
 JSON: {"ideas":[{"topic","angle","format","why"}]}`;
 }
 
@@ -180,12 +190,12 @@ export function briefPrompt(p: { niche: Niche; market: MarketCode; specialty: st
 ${p.clientNotes ? `Client notes: ${p.clientNotes}` : ""}
 ${readersLine(p.niche, p.audienceType)}
 Help the editor fill the brief:
-- sharper_topic: a specific, curiosity-driven working title (≤ 14 words), in ${r.spelling}.
+- sharper_topic: a sharp, specific, accurate title (≤ 8 words, one subject only), in ${r.spelling}.
 - audiences: 3 precise audience descriptions (who exactly needs this).
 - objective: best fit of education/engagement/awareness/leads (stay within: ${r.rules.slice(0, 160)}…).
 - tone: 3–5 words.
 - keywords: 6 search phrases people in ${r.label} use for this.
-- hooks: 3 cover hooks (≤ 12 words each) using different formulas (mistake, myth, question, consequence).
+- hooks: 3 cover hooks (≤ 7 words each) using different formulas (mistake, myth, question, consequence).
 - slide_count: best number of slides from 1 to 7 for this topic (1 = single image post; most explainers are 5–7).
 - tip: one concrete suggestion to make the post more saveable.
 JSON: {"sharper_topic","audiences":[],"objective","tone","keywords":[],"hooks":[],"slide_count","tip"}`;
@@ -200,21 +210,22 @@ ${headlines.map((h, i) => `[${i}] ${h.title} — ${h.source}`).join("\n")}
 We create content for ${n.whoPlural}. Turn the most relevant headlines into up to 8 Instagram post ideas that explain what the news means for ${type === "pros" ? `${NICHES[niche].pro.who} and their practices` : "ordinary people"}.
 ${readersLine(niche, type)}
 Skip celebrity gossip, politics without a practical angle, and anything that needs speculation.
-For each: topic (≤ 12 words), hook (cover line ≤ 12 words), format (one of: ${n.formats.join("; ")}), why_now (what happened, briefly), headline_refs (indexes used).
+For each: topic (sharp title ≤ 8 words), hook (cover line ≤ 7 words), format (one of: ${n.formats.join("; ")}), why_now (what happened, briefly), headline_refs (indexes used).
 JSON: {"ideas":[{"topic","hook","format","why_now","headline_refs":[]}]}`;
 }
 
 // ---------------- post copy ----------------
 const KIND_GUIDE = `Slide kinds (content must fit the kind):
-- hook: cover. heading = scroll-stopping hook ≤ 9 words; body = one-line promise ≤ 14 words; no items.
-- statement: one idea. heading ≤ 10 words; body ≤ 40 words with a concrete example.
-- list: heading + 3–5 items {title ≤ 5 words, text ≤ 18 words}.
-- steps: ordered actions. heading + 3–5 items {title = the action, text ≤ 18 words}.
-- checklist: signs/symptoms/documents. heading + 4–6 items {title ≤ 6 words, text optional ≤ 12 words}.
-- myth_fact: heading + exactly 2 items: {title:"Myth", text ≤ 20 words}, {title:"Fact", text ≤ 30 words}.
-- comparison: heading + exactly 2 items {title = column label e.g. "Do"/"Don't", text = 3 short lines separated by \\n}.
-- highlight: one memorable line as heading (≤ 16 words); body optional ≤ 12 words.
-- cta: last slide. heading ≤ 8 words; body ≤ 20 words; ask to save/share/follow/comment — never solicit clients.`;
+- hook: cover. heading = scroll-stopping hook ≤ 7 words; body = one-line promise ≤ 10 words; no items.
+- statement: one idea. heading ≤ 8 words; body ≤ 25 words with one concrete example.
+- list: heading + 3–4 items {title ≤ 4 words, text ≤ 12 words}.
+- steps: ordered actions. heading + 3–4 items {title = the action ≤ 4 words, text ≤ 12 words}.
+- checklist: signs/symptoms/documents. heading + 3–5 items {title ≤ 5 words, text optional ≤ 8 words}.
+- myth_fact: heading + exactly 2 items: {title:"Myth", text ≤ 14 words}, {title:"Fact", text ≤ 20 words}.
+- comparison: heading + exactly 2 items {title = column label e.g. "Do"/"Don't", text = 3 short lines (≤ 5 words each) separated by \\n}.
+- highlight: one memorable line as heading (≤ 12 words); body optional ≤ 10 words.
+- cta: last slide. heading ≤ 6 words; body ≤ 14 words; one simple next step (save it, send it to a colleague, comment a question) — never solicit clients.
+Less is more: a slide should be readable in 3 seconds. Cut every word that doesn't add meaning.`;
 
 /** What kind of post the subject calls for — decides the slide plan. */
 export type TopicShape = "comparison" | "how_to" | "myths" | "list" | "explainer";
@@ -372,7 +383,7 @@ ${KIND_GUIDE}
 kicker: ≤ 3 words that orient the reader (e.g. "Red flag", "Your right", "Step 2"); may be empty.
 heading emphasis: wrap the 1–3 most important words of each heading in *asterisks* (e.g. "Botox *relaxes muscles*, fillers *add volume*"). They are shown highlighted in the accent colour. Never more than one highlighted phrase per heading.
 icon: pick the one icon that best fits each slide from: ${SLIDE_ICON_KEYS.join(", ")}.
-visual_prompt: ONLY for the first slide (and optionally one statement slide); otherwise "". Write it like a photo brief for THIS post's subject, so it could not be reused for another post:
+visual_prompt: ONLY for the first slide (and optionally one statement slide); otherwise "". Write it like a photo brief that illustrates THAT slide's heading literally (the cover image must match the cover headline word for word in meaning), so it could not be reused for another post:
   - what is shown: the exact treatment, product, setting or moment the post is about (for a comparison, both sides visibly present, e.g. two treatment trays or a split scene), never a generic person posing;
   - who: a specific person that matches the audience (age range, look, what they're doing), or no person if objects tell the story better;
   - where and light: real setting in ${r.label} (modern clinic room, bathroom vanity, consultation desk, outdoors), natural light;
@@ -386,17 +397,15 @@ JSON: {"strategy":{"angle","audience_insight","hook_options":[3 alternatives],"n
 }
 
 /** Second pass: an editor sharpens the draft. */
-/** The editor's chosen keywords decide what the post is about; the topic is only context when it differs. */
+/** The topic decides what the post is about; extra phrases are optional and never become a second subject. */
 export function keywordFocus(topic: string, keywords: string[]) {
-  const kws = keywords.map((k) => k.trim()).filter(Boolean);
-  if (!kws.length) return { subject: topic, line: `Topic: ${topic}` };
-  const coversTopic = kws.some((k) => k.toLowerCase() === topic.trim().toLowerCase());
+  // The topic is always the subject. Extra phrases are only woven in where natural — never mixed in as extra subjects.
+  const kws = keywords.map((k) => k.trim()).filter((k) => k && k.toLowerCase() !== topic.trim().toLowerCase()).slice(0, 2);
   return {
-    subject: kws[0],
+    subject: topic,
     line:
-      `TARGET KEYWORD${kws.length > 1 ? "S" : ""} chosen by the editor (this is what the post is about): ${kws.map((k) => `"${k}"`).join(", ")}.
-Build the angle, the cover and every slide around ${kws.length > 1 ? `these keywords, led by "${kws[0]}"` : `"${kws[0]}"`}. Use ${kws.length > 1 ? "the first keyword" : "it"} (or a close natural variant) on the cover.
-Do not switch the subject to any other keyword or topic.` + (coversTopic ? "" : `\nBackground (context only, not the subject): ${topic}`),
+      `TOPIC (the whole post is about exactly this, nothing else): ${topic}` +
+      (kws.length ? `\nOptional phrases to use naturally if they fit the topic (do not change the subject for them): ${kws.map((k) => `"${k}"`).join(", ")}` : ""),
   };
 }
 
@@ -413,7 +422,7 @@ Improve it. Checklist:
 4. Compliance: ${rulesFor(niche, market).rules}
 5. Respect each kind's length limits so text fits on a 1080px slide.
 6. Make the ending earn a save or share.
-${keywords.length ? `7. The post must stay about the editor's chosen keyword(s): ${keywords.map((k) => `"${k}"`).join(", ")}. Don't drift to another subject.\n` : ""}Keep the same JSON shape and the same number of slides. Return the improved JSON only.`;
+${keywords.length ? `7. The post must stay about exactly this topic: ${keywords.map((k) => `"${k}"`).join(", ")}. Don't drift to another subject or mix in a second one.\n` : ""}Keep the same JSON shape and the same number of slides. Return the improved JSON only.`;
 }
 
 export function regenerateSlidePrompt(p: {
@@ -464,7 +473,6 @@ export function captionPrompt(p: {
       : "LinkedIn: professional first-line hook, then a short insight-led post (≤ 170 words) with one clear takeaway and a discussion question. 3–5 hashtags.";
   return `Write a ${p.platform} caption for this post, in the voice of our client (a ${n.who}), for an audience in ${r.label}. ${r.spelling} spelling.
 ${spec}
-End the body with this line on its own: "${n.disclaimer}"
 Topic: ${p.topic}. Audience: ${p.audience || "general"}. Objective: ${p.objective}. Tone: ${p.tone}. Language: ${p.language}.
 Slides: ${JSON.stringify(p.slides)}
 Keywords: ${p.keywords.join(", ")}. Hashtag ideas: ${p.hashtagIdeas.join(" ")}

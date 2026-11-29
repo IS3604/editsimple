@@ -71,13 +71,15 @@ const AEVT = "es-audience-change";
 
 /** Who posts are for: the client's patients/clients ("public") or the professionals themselves ("pros"). Remembered per browser. */
 export function useAudienceType(): [AudienceType, (a: AudienceType) => void] {
-  const [type, setState] = useState<AudienceType>("public");
+  // Default: posts for doctors/lawyers (EditSimple's goal is to attract professionals). Switchable in the sidebar.
+  const [type, setState] = useState<AudienceType>("pros");
   useEffect(() => {
     const read = () => {
       try {
-        return audienceTypeOf(localStorage.getItem(AKEY));
+        const v = localStorage.getItem(AKEY);
+        return v ? audienceTypeOf(v) : ("pros" as AudienceType);
       } catch {
-        return "public" as AudienceType;
+        return "pros" as AudienceType;
       }
     };
     setState(read());

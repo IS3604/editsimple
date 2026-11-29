@@ -45,8 +45,10 @@ export const POST = handle(async (req: Request, { params }: Ctx) => {
       ? "Composition: wide landscape frame, subject centred horizontally and vertically, fully visible with comfortable margins; nothing important near the edges."
       : "Composition: tall frame, subject centred, fully visible with margin on all sides.";
     const scene = body.prompt ?? slide.visual_prompt ?? `${String(slide.heading).replace(/\*/g, "")}${brief?.topic ? ` (post about: ${brief.topic})` : ""}`;
+    const headline = String(slide.heading ?? "").replace(/\*/g, "").trim();
     prompt = [
       `Scene: ${scene}.`,
+      headline ? `This photo sits behind the headline "${headline}" — it must show exactly what that headline is about, so a viewer instantly connects picture and words (never a generic or unrelated scene). Do not render the headline or any text.` : "",
       brief?.topic ? `The image must clearly relate to this post's subject: "${brief.topic}".` : "",
       brief?.strategy?.visual_direction ? `Series style (keep consistent across slides): ${brief.strategy.visual_direction}.` : "",
       `Style: realistic editorial photography, shot on a 50mm lens, soft natural window light, true-to-life colours and natural skin texture (no plastic, airbrushed or CGI look), uncluttered premium setting.`,

@@ -89,10 +89,10 @@ describe("international, agency-aware prompts", () => {
     expect(p).toMatch(/SINGLE-IMAGE/);
     expect(p).toMatch(/Return exactly 1 slide/);
   });
-  it("the editor pass and caption carry compliance and the disclaimer", () => {
+  it("the editor pass and caption carry compliance (no disclaimer line)", () => {
     expect(editorPrompt("{}", "legal", "UK")).toMatch(/SRA/);
     const c = captionPrompt({ niche: "legal", market: "US", platform: "instagram", topic: "t", audience: "", objective: "education", tone: "", language: "English", slides: [], keywords: [], hashtagIdeas: [] });
-    expect(c).toContain(NICHES.legal.disclaimer);
+    expect(c).not.toContain(NICHES.legal.disclaimer);
     expect(c).toMatch(/ABA/);
   });
   it("market helpers", () => {

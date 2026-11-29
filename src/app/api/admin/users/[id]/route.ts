@@ -4,7 +4,7 @@ import { handle, HttpError } from "@/lib/http";
 import { requireAdmin, supabaseService } from "@/lib/supabase/admin";
 
 type Ctx = { params: Promise<{ id: string }> };
-const Body = z.object({ action: z.enum(["make_admin", "remove_admin"]) });
+const Body = z.object({ action: z.enum(["make_admin", "remove_admin", "add_member", "remove_member"]) });
 
 async function target(id: string) {
   const svc = supabaseService();
@@ -21,6 +21,17 @@ export const PATCH = handle(async (req: Request, { params }: Ctx) => {
   const { action } = Body.parse(await req.json());
   const { svc, email, role } = await target((await params).id);
   if (role === "owner") throw new HttpError(400, "The owner can't be changed.");
+  if (action === "add_member") {
+    const { error } = await svc.from("app_members").upsert({ email, added_by: me }, { onConflict: "email" });
+    if (error) throw error;
+    return NextResponse.json({ ok: true, message: `${email} can now see the team's posts` });
+  }
+  if (action === "remove_member") {
+    if (email.endsWith("@editsimple.in")) throw new HttpError(400, "@editsimple.in accounts are always on the team.");
+    const { error } = await svc.from("app_members").delete().eq("email", email);
+    if (error) throw error;
+    return NextResponse.json({ ok: true, message: `${email} now only sees their own posts` });
+  }
   if (action === "make_admin") {
     const { error } = await svc.from("app_admins").upsert({ email, role: "admin", added_by: me }, { onConflict: "email" });
     if (error) throw error;

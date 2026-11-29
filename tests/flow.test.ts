@@ -3,28 +3,27 @@ import { contentPrompt, editorPrompt, keywordFocus, regenerateSlidePrompt } from
 import { safeNext } from "@/lib/auth-paths";
 import { NICHES } from "@/lib/niches";
 
-describe("posts follow the keywords the editor ticks", () => {
-  it("makes a single chosen keyword the subject, with the topic only as background", () => {
-    const f = keywordFocus("skincare tips", ["botox for forehead lines"]);
-    expect(f.subject).toBe("botox for forehead lines");
-    expect(f.line).toContain('"botox for forehead lines"');
-    expect(f.line).toContain("Do not switch the subject");
-    expect(f.line).toContain("Background (context only, not the subject): skincare tips");
+describe("posts stay on the topic", () => {
+  it("keeps the topic as the subject; extra phrases are optional and never mixed in as subjects", () => {
+    const f = keywordFocus("Botox for forehead lines", ["skincare tips", "anti wrinkle", "third"]);
+    expect(f.subject).toBe("Botox for forehead lines");
+    expect(f.line).toContain("TOPIC (the whole post is about exactly this, nothing else): Botox for forehead lines");
+    expect(f.line).toContain('"skincare tips", "anti wrinkle"');
+    expect(f.line).not.toContain("third");
+    expect(f.line).toContain("do not change the subject");
   });
 
-  it("uses the topic when nothing is ticked, and skips the background line when the topic is ticked", () => {
-    expect(keywordFocus("lip filler", []).line).toBe("Topic: lip filler");
-    expect(keywordFocus("Lip filler", ["lip filler"]).line).not.toContain("Background");
+  it("has no extras line when there are no phrases", () => {
+    expect(keywordFocus("lip filler", []).line).toBe("TOPIC (the whole post is about exactly this, nothing else): lip filler");
+    expect(keywordFocus("Lip filler", ["lip filler"]).line).not.toContain("Optional phrases");
   });
 
-  it("puts the focus into the writer, editor and slide prompts", () => {
-    const base = { niche: "medical" as const, market: "US" as const, specialty: "", topic: "skincare", audience: "", objective: "education", tone: "warm", language: "English", platform: "instagram", slideCount: 5, templateLabel: "Studio" };
-    const p = contentPrompt({ ...base, keywords: ["laser hair removal cost"] });
-    expect(p).toContain("TARGET KEYWORD chosen by the editor");
-    expect(p).toContain('"laser hair removal cost"');
-    expect(p).not.toContain("Keywords to weave in naturally");
-    expect(editorPrompt("{}", "medical", "US", ["laser hair removal cost"])).toContain("must stay about the editor's chosen keyword");
-    expect(regenerateSlidePrompt({ ...base, keywords: ["laser hair removal cost"], position: 1, total: 5, kind: "list", current: "", neighbours: "" })).toContain('post on "laser hair removal cost"');
+  it("puts the topic into the writer, editor and slide prompts", () => {
+    const base = { niche: "medical" as const, market: "US" as const, specialty: "", topic: "laser hair removal cost", audience: "", objective: "education", tone: "warm", language: "English", platform: "instagram", slideCount: 5, templateLabel: "Studio" };
+    const p = contentPrompt({ ...base, keywords: [] });
+    expect(p).toContain("TOPIC (the whole post is about exactly this, nothing else): laser hair removal cost");
+    expect(editorPrompt("{}", "medical", "US", ["laser hair removal cost"])).toContain("must stay about exactly this topic");
+    expect(regenerateSlidePrompt({ ...base, keywords: ["other"], position: 1, total: 5, kind: "list", current: "", neighbours: "" })).toContain('post on "laser hair removal cost"');
   });
 });
 
@@ -110,7 +109,7 @@ describe("posts for doctors (B2B) as well as patients", () => {
     expect(systemFor("medical", "US", "pros")).toContain("professionals, not their patients");
     expect(systemFor("medical", "US")).toContain("ordinary people");
     expect(trendIdeasPrompt("medical", "US", [{ title: "t", source: "s" }], "pros")).toContain("and their practices");
-    expect(ideasPrompt({ niche: "medical", market: "US", specialty: "", audience: "", headlines: [], audienceType: "pros" })).toContain("Mistakes practices make");
+    expect(ideasPrompt({ niche: "medical", market: "US", specialty: "", audience: "", headlines: [], audienceType: "pros" })).toContain("Mistakes doctors make on Instagram");
     const base = { niche: "medical" as const, market: "US" as const, specialty: "", topic: "YouTube for med spas", audience: "", objective: "education", tone: "", language: "English", platform: "instagram", slideCount: 5, keywords: [], templateLabel: "Studio" };
     expect(contentPrompt({ ...base, audienceType: "pros" })).toContain("write like a sharp colleague");
     expect(contentPrompt(base)).toContain("smart 14-year-old");

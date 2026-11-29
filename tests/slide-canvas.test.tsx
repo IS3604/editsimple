@@ -50,11 +50,12 @@ describe("SlideCanvas", () => {
     expect(getByText("Sign blank pages")).toBeTruthy();
   });
 
-  it("puts the disclaimer on the closing slide", () => {
-    const { getByText } = render(
+  it("keeps the closing slide clean: no disclaimer, no Save/Share/Follow buttons", () => {
+    const { queryByText } = render(
       <SlideCanvas slide={{ ...base, kind: "cta" }} design={defaultDesign()} size="1080x1350" index={4} total={5} bgUrl={null} logoUrl={null} disclaimer="General information only, not legal advice." />
     );
-    expect(getByText("General information only, not legal advice.")).toBeTruthy();
+    expect(queryByText("General information only, not legal advice.")).toBeNull();
+    expect(queryByText("Follow")).toBeNull();
   });
 
   it("draws an imported branded background under the slide", () => {

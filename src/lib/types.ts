@@ -63,9 +63,10 @@ export type SlideStyle = {
   text?: string;
   accent?: string;
   headingScale?: number; // 0.6 – 1.4
+  bodyScale?: number; // 0.7 – 1.3 supporting text + points
   overlay?: number; // 0 – 0.9 scrim over a full-bleed image
   focusY?: number; // 0 – 100 image vertical focus
-  icon?: string; // SLIDE_ICONS key shown as the slide's visual badge
+  icon?: string; // SLIDE_ICONS key shown as the slide's visual badge, or "none" to hide it
 };
 
 export type Slide = {

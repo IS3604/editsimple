@@ -14,7 +14,8 @@ import { api } from "@/lib/api-client";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { assetUrlClient } from "@/lib/asset-url";
 import { pdfSlides, renderJpegDataUrl, renderPng, safeName, saveBlob, zipSlides } from "@/lib/export";
-import { defaultDesign, migrateDesign } from "@/lib/themes";
+import { TEMPLATES, defaultDesign, migrateDesign } from "@/lib/themes";
+import { SLIDE_ICON_KEYS } from "@/lib/slide-icons";
 import { NICHES, nicheOf } from "@/lib/niches";
 import { DesignSchema, STAGES, type Design, type Slide, type SlideItem, type SlideKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -79,8 +80,9 @@ export function CarouselEditor({ projectId }: { projectId: string }) {
       const b = await api<Bundle>(`/api/projects/${projectId}`);
       setBundle(b);
       setSlides(b.slides.map(normalize));
-      const parsed = DesignSchema.safeParse(b.project.design);
-      setDesign(parsed.success ? parsed.data : migrateDesign(b.project.design) ?? defaultDesign());
+      const dz = designOf(b.project.design);
+      designRef.current = dz; // runPipeline may start before the next render
+      setDesign(dz);
       return b;
     } catch (e) {
       setLoadErr((e as Error).message);
@@ -190,14 +192,15 @@ export function CarouselEditor({ projectId }: { projectId: string }) {
     setError(null);
     let stage = b.project.stage;
     let deck = (start ? b.slides : slidesRef.current).map(normalize);
-    const d = designRef.current;
+    // read the saved design directly — state/refs may still hold the default on the first run
+    const d = start ? designOf(b.project.design) : designRef.current;
     const patchStage = (s: number, status: Project["status"] = "generating") =>
       api(`/api/projects/${projectId}`, { method: "PATCH", json: { stage: s, status, stage_error: null } });
     try {
       if (stage < 3) {
         setRunStage(1);
         const t = setTimeout(() => setRunStage(2), 6000);
-        const r = await api<{ slides: Slide[] }>(`/api/projects/${projectId}/content`, { method: "POST", json: {} });
+        const r = await retry(() => api<{ slides: Slide[] }>(`/api/projects/${projectId}/content`, { method: "POST", json: {} }));
         clearTimeout(t);
         deck = r.slides.map(normalize).sort((a, c) => a.position - c.position);
         setSlides(deck);
@@ -232,14 +235,24 @@ export function CarouselEditor({ projectId }: { projectId: string }) {
       }
       if (stage < 5) {
         setRunStage(4);
-        await uploadRenders(await renderAll(deck));
+        try {
+          await uploadRenders(await renderAll(deck));
+        } catch (e) {
+          console.warn("[pipeline] preview renders skipped", e); // export re-renders on demand
+        }
         await patchStage(5);
         stage = 5;
       }
       if (stage < 6) {
         setRunStage(5);
         const plats: Caption["platform"][] = b.project.platform === "both" ? ["instagram", "linkedin"] : [b.project.platform];
-        for (const p of plats) await api(`/api/projects/${projectId}/caption`, { method: "POST", json: { platform: p } });
+        for (const p of plats) {
+          try {
+            await retry(() => api(`/api/projects/${projectId}/caption`, { method: "POST", json: { platform: p } }));
+          } catch (e) {
+            setError(`Caption couldn't be written (${(e as Error).message}). Your slides are ready — write it from the Caption panel.`);
+          }
+        }
         stage = 6;
       }
       setRunStage(6);
@@ -685,6 +698,13 @@ function SlideInspector({
         </Field>
       </div>
 
+      <Field label="Icon" hint="Shown next to the label or above the heading.">
+        <Select value={st.icon ?? ""} onChange={(e) => setStyle({ icon: e.target.value || undefined })}>
+          <option value="">Automatic</option>
+          <option value="none">No icon</option>
+          {SLIDE_ICON_KEYS.map((k) => <option key={k} value={k}>{k.replace(/[-_]/g, " ")}</option>)}
+        </Select>
+      </Field>
       <Field label="Label" hint="A few words above the heading, e.g. “Red flag” or “Your right”.">
         <Input value={slide.kicker ?? ""} maxLength={60} onChange={(e) => onChange({ kicker: e.target.value })} />
       </Field>
@@ -701,7 +721,7 @@ function SlideInspector({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[13px] font-medium">{slide.kind === "comparison" ? "Columns" : slide.kind === "myth_fact" ? "Myth and fact" : "Points"}</span>
-            {!fixedItems && items.length < 6 && (
+            {!fixedItems && items.length < 8 && (
               <button className="inline-flex items-center gap-1 text-xs font-medium text-accent" onClick={() => onChange({ items: [...items, { title: "", text: "" }] })}>
                 <Plus className="h-3 w-3" />Add point
               </button>
@@ -710,7 +730,7 @@ function SlideInspector({
           {items.map((it, i) => (
             <div key={i} className="space-y-1.5 rounded-xl bg-secondary/60 p-2.5">
               <div className="flex items-center gap-2">
-                <Input className="h-8 bg-card text-[13px] font-medium" value={it.title} maxLength={80} placeholder="Title" onChange={(e) => setItem(i, { title: e.target.value })} disabled={slide.kind === "myth_fact"} />
+                <Input className="h-8 bg-card text-[13px] font-medium" value={it.title} maxLength={80} placeholder="Title" onChange={(e) => setItem(i, { title: e.target.value })} />
                 {!fixedItems && (
                   <button className="rounded-md p-1 text-muted-foreground hover:bg-card hover:text-foreground" aria-label="Remove point" onClick={() => onChange({ items: items.filter((_, k) => k !== i) })}>
                     <X className="h-3.5 w-3.5" />
@@ -800,6 +820,9 @@ function SlideInspector({
             <Field label={`Heading size ${Math.round((st.headingScale ?? 1) * 100)}%`}>
               <input type="range" min={0.6} max={1.4} step={0.05} value={st.headingScale ?? 1} onChange={(e) => setStyle({ headingScale: Number(e.target.value) })} className="w-full accent-[hsl(var(--accent))]" />
             </Field>
+            <Field label={`Text size ${Math.round((st.bodyScale ?? 1) * 100)}%`}>
+              <input type="range" min={0.7} max={1.3} step={0.05} value={st.bodyScale ?? 1} onChange={(e) => setStyle({ bodyScale: Number(e.target.value) })} className="w-full accent-[hsl(var(--accent))]" />
+            </Field>
             {slide.background_path && (slide.kind === "hook" || slide.layout === "center") && (
               <Field label={`Image shade ${Math.round((st.overlay ?? 1) * 100)}%`}>
                 <input type="range" min={0.3} max={1.2} step={0.05} value={st.overlay ?? 1} onChange={(e) => setStyle({ overlay: Number(e.target.value) })} className="w-full accent-[hsl(var(--accent))]" />
@@ -881,4 +904,32 @@ function CaptionPanel({ projectId, platform, initial }: { projectId: string; pla
       </div>
     </section>
   );
+}
+
+function designOf(raw: unknown): Design {
+  const parsed = DesignSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  const old = migrateDesign(raw);
+  if (old) return old;
+  // a v2 design that fails strict parsing (e.g. a field added later): keep what's valid, like imageMode
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Design>;
+  const base = defaultDesign(r.template && r.template in TEMPLATES ? r.template : "studio");
+  const merged = DesignSchema.safeParse({ ...base, ...r, colors: { ...base.colors, ...(r.colors ?? {}) } });
+  return merged.success ? merged.data : { ...base, imageMode: r.imageMode === "none" || r.imageMode === "per-slide" ? r.imageMode : base.imageMode };
+}
+
+/** One automatic retry for flaky AI/network calls (timeouts, 5xx). */
+async function retry<T>(fn: () => Promise<T>, tries = 2): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      last = e;
+      const m = (e as Error).message ?? "";
+      if (/\b(400|401|403|404)\b|not found|unauthor/i.test(m)) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+  throw last;
 }

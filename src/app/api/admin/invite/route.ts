@@ -31,6 +31,8 @@ export const POST = handle(async (req: Request) => {
     if (/rate limit/i.test(error.message)) throw new HttpError(429, "Supabase's email limit was hit. Set up custom SMTP (e.g. Resend) in Supabase → Authentication → Emails, or wait an hour.");
     throw new HttpError(400, error.message);
   }
+  // invited people join the shared team workspace (see 0007_shared_workspace.sql)
+  await svc.from("app_members").upsert({ email, added_by: me }, { onConflict: "email", ignoreDuplicates: true });
   if (admin) await svc.from("app_admins").upsert({ email, role: "admin", added_by: me }, { onConflict: "email", ignoreDuplicates: true });
   return NextResponse.json({ ok: true, message: existing ? `New invite sent to ${email}` : `Invite sent to ${email}` });
 });

@@ -8,7 +8,7 @@ import { CaptionSchema, captionPrompt, systemFor } from "@/lib/ai/prompts";
 import { audienceTypeOf, nicheOf } from "@/lib/niches";
 import { marketOf } from "@/lib/markets";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 type Ctx = { params: Promise<{ id: string }> };
 const Platform = z.enum(["instagram", "linkedin"]);
 

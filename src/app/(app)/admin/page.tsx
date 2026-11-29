@@ -61,7 +61,7 @@ export default function AdminPage() {
   };
 
   const resend = (u: AdminUser) => run(`resend:${u.id}`, () => api("/api/admin/invite", { method: "POST", json: { email: u.email, admin: false } }));
-  const setRole = (u: AdminUser, action: "make_admin" | "remove_admin") => run(`role:${u.id}`, () => api(`/api/admin/users/${u.id}`, { method: "PATCH", json: { action } }));
+  const setRole = (u: AdminUser, action: "make_admin" | "remove_admin" | "add_member" | "remove_member") => run(`role:${u.id}`, () => api(`/api/admin/users/${u.id}`, { method: "PATCH", json: { action } }));
   const remove = async (u: AdminUser) => {
     const ok = await confirm({
       title: `Remove ${u.email}?`,
@@ -92,7 +92,7 @@ export default function AdminPage() {
           </label>
           <Button type="submit" variant="accent" loading={busy === "invite"} className="sm:ml-auto">Send invite</Button>
         </form>
-        <p className="mt-3 text-xs text-muted-foreground">They get an email with a link to set a password. Links expire after 24 hours; you can resend from the list below.</p>
+        <p className="mt-3 text-xs text-muted-foreground">Invited people join the team and see every post. They get an email with a link to set a password. Links expire after 24 hours; you can resend from the list below.</p>
       </Card>
 
       <ErrorBanner error={error} />
@@ -124,6 +124,7 @@ export default function AdminPage() {
                           <span className="font-medium">{u.email}</span>
                           {me && <span className="text-xs text-muted-foreground">(you)</span>}
                           {u.role && <Badge tone="accent"><ShieldCheck className="h-3 w-3" />{u.role === "owner" ? "Owner" : "Admin"}</Badge>}
+                          {!u.role && (u.member ? <Badge tone="good">Team</Badge> : <Badge tone="muted">Own posts only</Badge>)}
                         </div>
                       </td>
                       <td><Badge dot tone={STATUS[u.status].tone}>{STATUS[u.status].label}</Badge></td>
@@ -133,6 +134,11 @@ export default function AdminPage() {
                         <div className="flex justify-end gap-1.5">
                           {u.status !== "active" && (
                             <Button size="xs" variant="outline" loading={busy === `resend:${u.id}`} onClick={() => resend(u)}>Resend invite</Button>
+                          )}
+                          {!u.role && !me && !u.email.endsWith("@editsimple.in") && (
+                            <Button size="xs" variant="ghost" loading={busy === `role:${u.id}`} onClick={() => setRole(u, u.member ? "remove_member" : "add_member")}>
+                              {u.member ? "Remove from team" : "Add to team"}
+                            </Button>
                           )}
                           {u.role !== "owner" && !me && (
                             u.role ? (

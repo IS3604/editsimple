@@ -105,7 +105,8 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
   const fullBleed = hasImg && (kind === "hook" || slide.layout === "center");
   const split = hasImg && !fullBleed && slide.layout === "split";
   const framed = hasImg && !fullBleed && !split;
-  const highlightField = kind === "highlight" && !hasImg && !chalk;
+  // the bottom-line slide keeps the same background as the rest of the post (no colour jump before the last slide)
+  const highlightField = false as boolean;
   const fieldBg = highlightField ? accent : bg;
   const fieldInk = highlightField ? onAccent : fullBleed ? "#FFFFFF" : ink;
   const fieldMuted = highlightField ? alpha(onAccent, 0.8) : fullBleed ? "rgba(255,255,255,.82)" : muted;
@@ -113,7 +114,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
   // ---------- auto-fit ----------
   const box = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(1);
-  const sig = JSON.stringify([slide.heading, slide.body, slide.kicker, items, kind, slide.layout, scale, size, design.fontHeading, design.fontBody, design.template, hasImg]);
+  const sig = JSON.stringify([slide.heading, slide.body, slide.kicker, items, kind, slide.layout, scale, slide.style?.bodyScale, slide.style?.icon, size, design.fontHeading, design.fontBody, design.template, hasImg]);
   useLayoutEffect(() => setFit(1), [sig]);
   useLayoutEffect(() => {
     const el = box.current;
@@ -134,9 +135,10 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
     if (size === "1080x1080") base *= 0.9;
     return base * scale * fit * (headMeta.scale ?? 1);
   })();
-  const bodySize = 38 * fit;
-  const itemTitle = 40 * fit;
-  const itemText = 32 * fit;
+  const bodyScale = slide.style?.bodyScale ?? 1;
+  const bodySize = 38 * fit * bodyScale;
+  const itemTitle = 40 * fit * bodyScale;
+  const itemText = 32 * fit * bodyScale;
   const gap = 30 * fit;
 
   // ---------- pieces ----------
@@ -210,7 +212,8 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
 
   // ---------- slide icon ----------
   const iconKey = ((slide.style?.icon as SlideIcon | undefined) && SLIDE_ICONS[slide.style!.icon as SlideIcon] ? slide.style!.icon : defaultIcon(kind, `${slide.heading} ${slide.kicker ?? ""}`)) as SlideIcon;
-  const showIconTile = !chalk && !fullBleed && !split && (kind === "statement" || kind === "highlight" || (kind === "hook" && !hasImg));
+  const noIcon = slide.style?.icon === "none";
+  const showIconTile = !noIcon && !chalk && !fullBleed && !split && (kind === "statement" || kind === "highlight" || (kind === "hook" && !hasImg));
   const iconTile = showIconTile ? (
     <div
       style={{
@@ -229,7 +232,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
     </div>
   ) : null;
   // small icon before the kicker on list-style slides
-  const kickerIcon = !chalk && !showIconTile && !fullBleed && kind !== "cta" && kind !== "hook";
+  const kickerIcon = !noIcon && !chalk && !showIconTile && !fullBleed && kind !== "cta" && kind !== "hook";
   const dashedRule = (
     <svg width={300 * fit} height={12} viewBox="0 0 300 12" style={{ alignSelf: centred ? "center" : "flex-start", flexShrink: 0 }}>
       <path d="M2 6 L298 6" stroke="#FFFFFF" strokeWidth={5} strokeDasharray="22 16" strokeLinecap="round" />
@@ -452,33 +455,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
             {kicker}
             {heading}
             {body}
-            <div style={{ display: "flex", gap: 16 * fit, flexWrap: "wrap", marginTop: 14 * fit, justifyContent: centred ? "center" : "flex-start" }}>
-              {[
-                [I.save, "Save"],
-                [I.send, "Share"],
-                [I.plus, design.handle ? `Follow ${design.handle}` : "Follow"],
-              ].map(([icon, label], i) => (
-                <div
-                  key={label}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 14,
-                    padding: `${18 * fit}px ${30 * fit}px`,
-                    borderRadius: 999,
-                    fontFamily: bodyFont,
-                    fontWeight: 650,
-                    fontSize: 30 * fit,
-                    background: i === 2 ? accent : "transparent",
-                    color: i === 2 ? onAccent : ink,
-                    border: i === 2 ? `2px solid ${accent}` : `2px solid ${alpha(ink, 0.25)}`,
-                  }}
-                >
-                  <Icon d={icon} size={28 * fit} color={i === 2 ? onAccent : ink} />
-                  {label}
-                </div>
-              ))}
-            </div>
+
           </>
         );
       default:
@@ -502,24 +479,6 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
   );
   /** Inner slides get a quiet graphic layer (big slide number + a template motif) so they never look like a blank page. */
   const innerDeco = () => {
-    const bigNumber = (
-      <div
-        style={{
-          position: "absolute",
-          right: P - 24,
-          bottom: 96,
-          fontFamily: headFont,
-          fontWeight: Math.max(600, headWeight),
-          fontSize: size === "1080x1080" ? 300 : 380,
-          lineHeight: 0.8,
-          letterSpacing: "-0.06em",
-          color: alpha(accent, 0.09),
-          userSelect: "none",
-        }}
-      >
-        {num}
-      </div>
-    );
     const motif = (() => {
       switch (design.template) {
         case "clinic":
@@ -545,7 +504,6 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
       <>
         {motif}
         {dots({ left: P - 10, bottom: 130, width: 210, height: 120, opacity: 0.55, maskImage: "linear-gradient(90deg,#000,transparent)", WebkitMaskImage: "linear-gradient(90deg,#000,transparent)" })}
-        {bigNumber}
       </>
     );
   };
@@ -749,20 +707,14 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
         {chalk ? (
           <>
             <span style={{ position: "absolute", left: 0, right: 0, top: -34, height: 2, background: "rgba(255,255,255,.55)" }} />
-            <span style={{ color: accent, fontWeight: 600 }}>{design.handle || (kind === "cta" && disclaimer ? disclaimer : "")}</span>
+            <span style={{ color: accent, fontWeight: 600 }}>{design.handle}</span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 14, fontWeight: 600 }}>
               Save this post
               <Icon d={I.save} size={34} color={accent} stroke={2.4} />
             </span>
           </>
-        ) : kind === "cta" && disclaimer ? (
-          <span style={{ opacity: 0.6, fontSize: 22, maxWidth: 700, lineHeight: 1.3 }}>{disclaimer}</span>
         ) : (
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            {Array.from({ length: total }).map((_, i) => (
-              <span key={i} style={{ width: i === index ? 40 : 10, height: 10, borderRadius: 10, background: i === index ? (highlightField ? onAccent : accent) : headerInk, opacity: i === index ? 1 : 0.22 }} />
-            ))}
-          </div>
+          <span style={{ fontWeight: 600, opacity: 0.75 }}>{design.name && design.handle ? design.handle : ""}</span>
         )}
         {chalk ? null : logoBottom ? logoEl : index < total - 1 ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 10, fontWeight: 600, opacity: 0.75 }}>

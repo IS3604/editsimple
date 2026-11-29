@@ -24,7 +24,8 @@ const SlideIn = z.object({
       text: z.string().optional(),
       accent: z.string().optional(),
       headingScale: z.number().min(0.5).max(1.6).optional(),
-      overlay: z.number().min(0).max(0.95).optional(),
+      bodyScale: z.number().min(0.5).max(1.6).optional(),
+      overlay: z.number().min(0).max(1.3).optional(),
       focusY: z.number().min(0).max(100).optional(),
       icon: z.string().max(20).optional(),
     })

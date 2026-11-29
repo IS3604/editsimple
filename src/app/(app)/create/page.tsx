@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowLeft, Check, Lightbulb, Loader2, Plus, RefreshCw, Sparkles, Wand2 } from "lucide-react";
 import { AiTag, Button, Chip, ErrorBanner, Field, Input, Segmented, Select, Skeleton, Textarea } from "@/components/ui";
 import { ColorControls, FontControls, IdentityControls, ImageModeControl, TemplatePicker } from "@/components/design-controls";
-import { DataNotice, HashtagPicker, KeywordDetail, KeywordTable, Sources } from "@/components/keywords";
 import { PhonePreview } from "@/components/phone-preview";
 import { ImportTemplateButton } from "@/components/import-template";
 import { MARKETS, MARKET_CODES, marketOf, type MarketCode } from "@/lib/markets";
@@ -19,9 +18,8 @@ import { cn } from "@/lib/utils";
 
 type Idea = { topic: string; angle: string; format: string; why: string };
 type BriefHelp = { sharper_topic: string; audiences: string[]; objective: BriefInput["objective"]; tone: string; keywords: string[]; hooks: string[]; slide_count: number; tip: string };
-type Row = KeywordMetric & { id: string };
 
-const STEPS = ["What to post", "Look", "Keywords"] as const;
+const STEPS = ["What to post", "Look"] as const;
 
 export default function CreatePage() {
   const router = useRouter();
@@ -43,7 +41,7 @@ export default function CreatePage() {
     topic: "",
     hook: "",
     audience: "",
-    audienceType: "public" as AudienceType,
+    audienceType: "pros" as AudienceType,
     platform: "instagram" as BriefInput["platform"],
     slideCount: 6,
     objective: "education" as BriefInput["objective"],
@@ -146,31 +144,10 @@ export default function CreatePage() {
   // ---------- project + research ----------
   const [projectId, setProjectId] = useState<string | null>(null);
   const briefSig = useRef("");
-  const [research, setResearch] = useState<{ id: string; rows: Row[]; sources: SourceStatus[] } | null>(null);
-  const [researching, setResearching] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [focus, setFocus] = useState<string | null>(null);
-  const [custom, setCustom] = useState("");
 
   const sig = JSON.stringify([form.niche, form.market, form.audienceType, form.clientId, form.specialty, form.topic, form.hook, form.audience, form.platform, form.slideCount, form.objective, form.tone, form.language, form.keywords, form.size]);
-
-  async function startResearch(pid: string) {
-    setResearching(true);
-    setResearch(null);
-    try {
-      const r = await api<{ research: { id: string; sources: SourceStatus[] }; rows: Row[] }>("/api/keywords", {
-        method: "POST",
-        json: { topic: form.topic, niche: form.niche, market: form.market, specialty: form.specialty, platform: form.platform, audience: form.audience, audienceType: form.audienceType, userKeywords: form.keywords, projectId: pid },
-      });
-      setResearch({ id: r.research.id, rows: r.rows, sources: r.research.sources });
-      setFocus(r.rows.find((x) => x.kind === "seed")?.keyword ?? null);
-    } catch (e) {
-      setError(`Keyword research failed: ${(e as Error).message}`);
-    } finally {
-      setResearching(false);
-    }
-  }
 
   async function continueFromBrief() {
     setError(null);
@@ -186,21 +163,6 @@ export default function CreatePage() {
       setProjectId(project.id);
       briefSig.current = sig;
       setStep(1);
-      startResearch(project.id); // runs while the user picks a look
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function continueFromLook() {
-    if (!projectId) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await api(`/api/projects/${projectId}`, { method: "PATCH", json: { design: form.design, size: form.size } });
-      setStep(2);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -209,32 +171,16 @@ export default function CreatePage() {
   }
 
   async function generate() {
-    if (!projectId || !research) return;
+    if (!projectId) return;
     setBusy(true);
     setError(null);
     try {
       await api(`/api/projects/${projectId}`, { method: "PATCH", json: { design: form.design, size: form.size } });
-      await api(`/api/projects/${projectId}/keywords`, {
-        method: "PUT",
-        json: { researchId: research.id, selectedIds: research.rows.filter((r) => r.selected).map((r) => r.id), custom: [] },
-      });
       router.push(`/projects/${projectId}?generate=1`);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
     }
-  }
-
-  async function addCustom() {
-    const v = custom.trim();
-    if (!v || !research || !projectId) return;
-    setCustom("");
-    await api(`/api/projects/${projectId}/keywords`, {
-      method: "PUT",
-      json: { researchId: research.id, selectedIds: research.rows.filter((r) => r.selected).map((r) => r.id), custom: [v] },
-    }).catch(() => undefined);
-    const r = await api<{ rows: Row[] }>(`/api/keywords?id=${research.id}`).catch(() => null);
-    if (r) setResearch({ ...research, rows: r.rows });
   }
 
   const n = { ...NICHES[form.niche], ...nicheFor(form.niche, form.audienceType) };
@@ -253,7 +199,6 @@ export default function CreatePage() {
     }),
     [form.hook, form.topic, form.specialty, form.niche]
   );
-  const selectedCount = research?.rows.filter((r) => r.selected && r.kind !== "hashtag").length ?? 0;
 
   return (
     <div data-niche={form.niche}>
@@ -309,7 +254,7 @@ export default function CreatePage() {
                     ))}
                   </div>
                 </Field>
-                <Field label="Who is this post for?" className="mt-6" hint={form.audienceType === "pros" ? `Written for ${proLabels.who}: practice growth, marketing, industry news.` : `Written for the client's ${proLabels.publicLabel.toLowerCase()}.`}>
+                <Field label="Who is this post for?" className="mt-6" hint={form.audienceType === "pros" ? `Written for ${proLabels.who}: social media content, practice growth, industry news.` : `Written for the client's ${proLabels.publicLabel.toLowerCase()}.`}>
                   <Segmented
                     className="w-full sm:max-w-sm"
                     value={form.audienceType}
@@ -427,20 +372,6 @@ export default function CreatePage() {
                             ))}
                           </div>
                         </div>
-                        <div>
-                          <p className="mb-1.5 text-muted-foreground">Keywords to include</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {help.keywords.map((k) => {
-                              const on = form.keywords.includes(k);
-                              return (
-                                <Chip key={k} active={on} onClick={() => set("keywords", on ? form.keywords.filter((x) => x !== k) : [...form.keywords, k].slice(0, 15))}>
-                                  {on ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
-                                  {k}
-                                </Chip>
-                              );
-                            })}
-                          </div>
-                        </div>
                         <div className="flex flex-wrap items-center gap-2">
                           {help.slide_count > 0 && (
                             <Chip active={form.slideCount === help.slide_count} onClick={() => set("slideCount", help.slide_count)}>
@@ -549,69 +480,13 @@ export default function CreatePage() {
               </section>
               <div className="flex justify-between">
                 <Button variant="ghost" onClick={() => setStep(0)}><ArrowLeft className="h-4 w-4" />Back</Button>
-                <Button size="lg" variant="accent" onClick={continueFromLook} loading={busy}>
-                  Continue to keywords
+                <Button size="lg" variant="accent" onClick={generate} loading={busy}>
+                  <Sparkles className="h-4 w-4" /> Generate post
                 </Button>
               </div>
             </div>
           )}
 
-          {/* ---------------- STEP 3 ---------------- */}
-          {step === 2 && (
-            <div className="space-y-5">
-              {researching || !research ? (
-                <section className="rounded-2xl border bg-card p-6">
-                  <div className="flex items-center gap-3">
-                    {researching ? <Loader2 className="h-5 w-5 animate-spin text-accent" /> : <RefreshCw className="h-5 w-5 text-muted-foreground" />}
-                    <div>
-                      <p className="text-[15px] font-medium">{researching ? "Finding phrases with the best chance to spread" : "Research didn't finish"}</p>
-                      <p className="text-[13px] text-muted-foreground">
-                        {researching ? "Checking this week's news, YouTube activity and public interest, then scoring each phrase." : "Run it again to continue."}
-                      </p>
-                    </div>
-                    {!researching && projectId && <Button className="ml-auto" size="sm" variant="outline" onClick={() => startResearch(projectId)}>Run again</Button>}
-                  </div>
-                  {researching && <div className="mt-5 space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-11" />)}</div>}
-                </section>
-              ) : (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-[15px]">
-                      Tick the keywords this post should be about. <span className="text-muted-foreground">It&apos;s written around exactly what you tick ({selectedCount} selected). Highest YouTube views/day first.</span>
-                    </p>
-                    <Sources sources={research.sources} />
-                  </div>
-                  <KeywordTable
-                    rows={research.rows}
-                    focusedKeyword={focus}
-                    onFocus={setFocus}
-                    onToggle={(k) => setResearch((r) => (r ? { ...r, rows: r.rows.map((x) => (x.keyword === k ? { ...x, selected: !x.selected } : x)) } : r))}
-                  />
-                  <form
-                    className="flex gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      addCustom();
-                    }}
-                  >
-                    <Input placeholder="Add your own phrase" value={custom} maxLength={80} onChange={(e) => setCustom(e.target.value)} />
-                    <Button type="submit" variant="outline"><Plus className="h-4 w-4" />Add</Button>
-                  </form>
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    <KeywordDetail row={research.rows.find((r) => r.keyword === focus) ?? null} />
-                    <HashtagPicker rows={research.rows} />
-                  </div>
-                  <DataNotice />
-                </>
-              )}
-              <div className="flex justify-between">
-                <Button variant="ghost" onClick={() => setStep(1)}><ArrowLeft className="h-4 w-4" />Back</Button>
-                <Button size="lg" variant="accent" onClick={generate} loading={busy} disabled={!research || !selectedCount}>
-                  <Sparkles className="h-4 w-4" /> Write the post
-                </Button>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* live preview */}

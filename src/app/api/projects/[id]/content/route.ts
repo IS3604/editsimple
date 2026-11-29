@@ -11,7 +11,7 @@ import { TEMPLATES } from "@/lib/themes";
 import type { SlideKind } from "@/lib/types";
 import { enforceStructure } from "@/lib/structure";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 type Ctx = { params: Promise<{ id: string }> };
 
 const layoutFor = (kind: SlideKind, hasVisual: boolean) => (kind === "hook" ? "center" : hasVisual ? "top" : "top");
@@ -32,8 +32,9 @@ export const POST = handle(async (_req: Request, { params }: Ctx) => {
 
   await setStage(sb, id, project.stage, "generating");
   try {
-    const { keywords: picked } = await selectedKeywords(sb, id);
-    const keywords = picked.length ? picked : (brief.user_keywords ?? []);
+    // The topic is the subject. Ticked/user phrases are optional extras (max 2) so they can't mix several subjects into one post.
+    const { keywords: picked } = await selectedKeywords(sb, id).catch(() => ({ keywords: [] as string[] }));
+    const keywords = (picked.length ? picked : (brief.user_keywords ?? [])).slice(0, 2);
     const ref = brief.reference_url ? await readReference(brief.reference_url) : null;
     const template = TEMPLATES[project.design?.template as keyof typeof TEMPLATES] ?? TEMPLATES.studio;
 
@@ -64,11 +65,11 @@ export const POST = handle(async (_req: Request, { params }: Ctx) => {
     });
 
     // Editor pass — skipped if we're close to the function time limit; the draft is still good.
-    if (Date.now() - started < 30_000) {
+    if (Date.now() - started < 22_000) {
       try {
         content = await chatJSON({
           system: systemFor(niche, market, audienceTypeOf(brief.audience_type)),
-          user: editorPrompt(JSON.stringify(content), niche, market, keywords),
+          user: editorPrompt(JSON.stringify(content), niche, market, [brief.topic]),
           schema: ContentSchema,
           temperature: 0.4,
           effort: "low",

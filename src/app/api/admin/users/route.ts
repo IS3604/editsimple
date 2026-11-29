@@ -12,6 +12,7 @@ export type AdminUser = {
   confirmed: boolean;
   last_sign_in: string | null;
   role: "owner" | "admin" | null;
+  member: boolean; // in the shared team workspace
   status: "active" | "invited" | "unconfirmed";
 };
 
@@ -19,10 +20,12 @@ export type AdminUser = {
 export const GET = handle(async () => {
   const { email: me } = await requireAdmin();
   const svc = supabaseService();
-  const [{ data: list, error }, { data: admins }] = await Promise.all([
+  const [{ data: list, error }, { data: admins }, { data: members }] = await Promise.all([
     svc.auth.admin.listUsers({ page: 1, perPage: 500 }),
     svc.from("app_admins").select("email,role"),
+    svc.from("app_members").select("email"),
   ]);
+  const memberSet = new Set((members ?? []).map((m) => m.email as string));
   if (error) throw error;
   const roles = new Map((admins ?? []).map((a) => [a.email as string, a.role as "owner" | "admin"]));
   const users: AdminUser[] = list.users
@@ -37,6 +40,7 @@ export const GET = handle(async () => {
         confirmed,
         last_sign_in: u.last_sign_in_at ?? null,
         role: roles.get(email) ?? null,
+        member: roles.has(email) || memberSet.has(email) || email.endsWith("@editsimple.in"),
         status: (u.last_sign_in_at && confirmed ? "active" : u.invited_at ? "invited" : "unconfirmed") as AdminUser["status"],
       };
     })
