@@ -115,3 +115,20 @@ describe("posts for doctors (B2B) as well as patients", () => {
     expect(contentPrompt(base)).toContain("smart 14-year-old");
   });
 });
+
+describe("mistakes posts (1–6 slides)", () => {
+  it("tease on the cover, one mistake per slide when there is room, recap at the end", async () => {
+    const { slidePlan, topicShape, structureFor } = await import("@/lib/ai/prompts");
+    const t = "Common mistakes before a chemical peel";
+    expect(topicShape(t)).toBe("mistakes");
+    for (let n = 1; n <= 6; n++) {
+      const p = slidePlan(t, n);
+      expect(p).toHaveLength(n);
+      if (n === 1) expect(p[0]).toMatch(/^checklist/);
+      if (n >= 2) expect(p[0]).toMatch(/does NOT name the mistakes/);
+      if (n >= 3) expect(p[n - 1]).toMatch(/^cta — RECAP/);
+      if (n >= 4) expect(p.filter((x) => x.includes("MISTAKE ")).length).toBe(n - 2);
+      expect(structureFor(n, t)).toContain("mistakes");
+    }
+  });
+});

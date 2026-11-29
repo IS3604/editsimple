@@ -216,7 +216,7 @@ JSON: {"ideas":[{"topic","hook","format","why_now","headline_refs":[]}]}`;
 
 // ---------------- post copy ----------------
 const KIND_GUIDE = `Slide kinds (content must fit the kind):
-- hook: cover. heading = scroll-stopping hook ≤ 7 words; body = one-line promise ≤ 10 words; no items.
+- hook: cover. heading = scroll-stopping hook ≤ 7 words; body = a tease that makes people swipe (≤ 10 words, e.g. "#2 catches most people out"). NEVER list or reveal the answers that later slides give; no items.
 - statement: one idea. heading ≤ 8 words; body ≤ 25 words with one concrete example.
 - list: heading + 3–4 items {title ≤ 4 words, text ≤ 12 words}.
 - steps: ordered actions. heading + 3–4 items {title = the action ≤ 4 words, text ≤ 12 words}.
@@ -224,15 +224,18 @@ const KIND_GUIDE = `Slide kinds (content must fit the kind):
 - myth_fact: heading + exactly 2 items: {title:"Myth", text ≤ 14 words}, {title:"Fact", text ≤ 20 words}.
 - comparison: heading + exactly 2 items {title = column label e.g. "Do"/"Don't", text = 3 short lines (≤ 5 words each) separated by \\n}.
 - highlight: one memorable line as heading (≤ 12 words); body optional ≤ 10 words.
-- cta: last slide. heading ≤ 6 words; body ≤ 14 words; one simple next step (save it, send it to a colleague, comment a question) — never solicit clients.
+- cta: last slide = RECAP so it is worth saving. heading ≤ 6 words (e.g. "Before your peel, remember"); items = 2–4 recap points in positive do-form {title ≤ 5 words, text ""} (e.g. "Wear SPF daily"); body = one simple next step ≤ 12 words (save it, send it to someone, comment a question) — never solicit clients.
+Wording: no double negatives. Under a heading about mistakes/what to avoid, name each mistake as an -ing phrase ("Skipping sunscreen", not "Skip sunscreen").
+Icons must match the meaning: alert for mistakes, warnings and things to avoid — never check.
 Less is more: a slide should be readable in 3 seconds. Cut every word that doesn't add meaning.`;
 
 /** What kind of post the subject calls for — decides the slide plan. */
-export type TopicShape = "comparison" | "how_to" | "myths" | "list" | "explainer";
+export type TopicShape = "comparison" | "mistakes" | "how_to" | "myths" | "list" | "explainer";
 
 export function topicShape(subject: string): TopicShape {
   const t = ` ${subject.toLowerCase()} `;
   if (/\s(vs\.?|versus)\s|difference between|\bcompared? (to|with)\b|\bor\b.*\?|which is better|which one/.test(t)) return "comparison";
+  if (/\bmistakes?\b|\bavoid\b|\bdon'?ts\b|\bnever do\b|\bred flags?\b|\bthings not to\b|\bwhat not to\b/.test(t)) return "mistakes";
   if (/\bhow to\b|\bsteps?\b|\bprepare\b|\bwhat to do\b|\broutine\b|\baftercare\b|\bguide\b/.test(t)) return "how_to";
   if (/\bmyths?\b|\btruth\b|\bfacts?\b|\bmisconceptions?\b|\breally\b|\bdoes .* work\b/.test(t)) return "myths";
   if (/\b\d+\b|\btips\b|\bways\b|\bsigns\b|\bmistakes\b|\breasons\b|\bthings\b|\bquestions\b/.test(t)) return "list";
@@ -254,7 +257,7 @@ export function slidePlan(subject: string, n: number): string[] {
   const sides = comparisonSides(subject);
   const A = sides?.[0] ?? "option A",
     B = sides?.[1] ?? "option B";
-  const plans: Record<TopicShape, string[]> = {
+  const plans: Record<Exclude<TopicShape, "mistakes">, string[]> = {
     comparison: [
       `hook — frame the choice so the reader feels it's their decision (e.g. "${A} or ${B}? Here's how to choose")`,
       `statement or list — WHAT IS ${A.toUpperCase()}: plain-words definition, how it works, what it's best for`,
@@ -262,7 +265,7 @@ export function slidePlan(subject: string, n: number): string[] {
       `comparison — KEY DIFFERENCES: two columns titled "${A}" and "${B}", each with the same 3 attributes in the same order (e.g. how it works / results / downtime or how long it lasts)`,
       `comparison or list — WHO EACH ONE SUITS: when ${A} makes sense vs when ${B} does`,
       `highlight — THE BOTTOM LINE: one honest sentence on how to decide (often: a consultation decides)`,
-      `cta — save/share/follow prompt`,
+      `cta — RECAP: 2–4 key takeaways as short do-form points + one save/share line`,
     ],
     how_to: [
       "hook — the outcome the reader wants",
@@ -271,7 +274,7 @@ export function slidePlan(subject: string, n: number): string[] {
       "checklist or list — what to avoid / common mistakes",
       "myth_fact — one belief people get wrong about it",
       "highlight — the one thing to remember",
-      "cta — save/share/follow prompt",
+      "cta — RECAP: 2–4 key takeaways as short do-form points + one save/share line",
     ],
     myths: [
       "hook — name the belief people hold",
@@ -280,7 +283,7 @@ export function slidePlan(subject: string, n: number): string[] {
       "myth_fact — myth 3 and the fact",
       "statement — what's actually true, in plain words",
       "highlight — the takeaway",
-      "cta — save/share/follow prompt",
+      "cta — RECAP: 2–4 key takeaways as short do-form points + one save/share line",
     ],
     list: [
       "hook — promise the list (number + who it's for)",
@@ -289,7 +292,7 @@ export function slidePlan(subject: string, n: number): string[] {
       "statement — the one most people miss, explained",
       "checklist — quick self-check the reader can do",
       "highlight — the takeaway",
-      "cta — save/share/follow prompt",
+      "cta — RECAP: 2–4 key takeaways as short do-form points + one save/share line",
     ],
     explainer: [
       "hook — the question the reader has",
@@ -298,15 +301,16 @@ export function slidePlan(subject: string, n: number): string[] {
       "list or checklist — KEY POINTS: what to know before deciding",
       "myth_fact — one common misunderstanding",
       "highlight — the bottom line",
-      "cta — save/share/follow prompt",
+      "cta — RECAP: 2–4 key takeaways as short do-form points + one save/share line",
     ],
   };
+  if (shape === "mistakes") return mistakesPlan(n);
   const full = plans[shape];
   if (n <= 1) return [shape === "comparison" ? `comparison — ${A} vs ${B} side by side on 3 attributes; heading names both` : "the single most useful slide: heading + list/checklist/myth_fact/comparison"];
   if (n === 2) return [full[0], shape === "comparison" ? full[3] : full[2]];
   // keep cover + cta, choose the middle slides in priority order
   const middle = full.slice(1, -1);
-  const priority: Record<TopicShape, number[]> = {
+  const priority: Record<Exclude<TopicShape, "mistakes">, number[]> = {
     comparison: [0, 1, 2, 3, 4],
     how_to: [1, 0, 2, 3, 4],
     myths: [0, 1, 2, 4, 3],
@@ -315,6 +319,20 @@ export function slidePlan(subject: string, n: number): string[] {
   };
   const keep = priority[shape].slice(0, n - 2).sort((x, y) => x - y);
   return [full[0], ...keep.map((i) => middle[i]), full[full.length - 1]];
+}
+
+/** Mistakes posts: one mistake per slide when there is room, a tease on the cover, a do-form recap at the end. */
+function mistakesPlan(n: number): string[] {
+  const one = (k: number) =>
+    `statement — MISTAKE ${k}: kicker "Mistake ${k}"; heading names ONE mistake as an -ing phrase (e.g. "*Skipping* sunscreen the week before"); body = why it matters + "Instead: …" (≤ 25 words); icon "alert"`;
+  const tease = (count: number) => `hook — "${count} mistakes …" for this exact situation; body teases (e.g. "#2 surprises most people") and does NOT name the mistakes`;
+  const allInList = `list — THE MISTAKES: heading like "Avoid these before …"; 3 items, title = the mistake as an -ing phrase (≤ 4 words), text = what to do instead (≤ 12 words)`;
+  const recap = `cta — RECAP: heading like "Before your … remember"; 2–4 do-form points (the right thing to do for each mistake); body = save/share line`;
+  if (n <= 1) return [`checklist — heading names the situation (e.g. "Avoid these before your peel"); 3–4 items, title = the mistake as an -ing phrase, text = what to do instead`];
+  if (n === 2) return [tease(3), allInList + "; end the body with a one-line save prompt"];
+  if (n === 3) return [tease(3), allInList, recap];
+  const count = n - 2;
+  return [tease(count), ...Array.from({ length: count }, (_, i) => one(i + 1)), recap];
 }
 
 /** Structure rules for the post: a concrete slide plan for this subject and length. */
@@ -385,7 +403,7 @@ kicker: ≤ 3 words that orient the reader (e.g. "Red flag", "Your right", "Step
 heading emphasis: wrap the 1–3 most important words of each heading in *asterisks* (e.g. "Botox *relaxes muscles*, fillers *add volume*"). They are shown highlighted in the accent colour. Never more than one highlighted phrase per heading.
 icon: pick the one icon that best fits each slide from: ${SLIDE_ICON_KEYS.join(", ")}.
 visual_prompt: ONLY for the first slide (and optionally one statement slide); otherwise "". Write it like a photo brief that illustrates THAT slide's heading literally (the cover image must match the cover headline word for word in meaning), so it could not be reused for another post:
-  - what is shown: the exact treatment, product, setting or moment the post is about (for a comparison, both sides visibly present, e.g. two treatment trays or a split scene), never a generic person posing;
+  - what is shown: the exact treatment, product, setting or moment the post is about (for a comparison, both sides visibly present, e.g. two treatment trays or a split scene; for a chemical peel: peel solution, fan brush and gauze on a clinic tray), never a generic person posing or holding a random bottle;
   - who: a specific person that matches the audience (age range, look, what they're doing), or no person if objects tell the story better;
   - where and light: real setting in ${r.label} (modern clinic room, bathroom vanity, consultation desk, outdoors), natural light;
   - style: realistic editorial photography with natural skin texture, calm and premium — not glossy stock, not a 3D render;
@@ -424,6 +442,7 @@ Improve it. Checklist:
 5. Respect each kind's length limits so text fits on a 1080px slide.
 5b. Proofread every field (kicker, heading, body, items): fix grammar, spelling, punctuation and capitalisation. Keep *emphasis* asterisks in place.
 6. Make the ending earn a save or share.
+6b. The cover body teases — it must not list or reveal what later slides say. The last slide (if kind cta) recaps 2–4 do-form points. No double negatives ("What not to do: Skip X" → "Skipping X"). Mistake/warning slides use icon "alert", never "check".
 ${keywords.length ? `7. The post must stay about exactly this topic: ${keywords.map((k) => `"${k}"`).join(", ")}. Don't drift to another subject or mix in a second one.\n` : ""}Keep the same JSON shape and the same number of slides. Return the improved JSON only.`;
 }
 

@@ -55,7 +55,7 @@ export const POST = handle(async (req: Request, { params }: Ctx) => {
       `Colour mood harmonised with ${d.colors?.background ?? "the background"} and ${d.colors?.accent ?? "the accent"} without tinting the whole photo.`,
       brief?.niche === "legal"
         ? "Avoid clichés: gavels, scales of justice, courthouse columns."
-        : "Keep it calm, reassuring and everyday: products, tools at rest, a consultation conversation or a relaxed natural portrait. No treatment shown in progress, no side-by-side comparison of faces, no posed mirror shots.",
+        : "Prefer the specific products and tools of this treatment at rest (e.g. for a chemical peel: peel solution, fan brush, gauze on a clinic tray) or the clinic setting; a person only when the headline is about the person, never someone posing with a random bottle. Calm and premium. No treatment shown in progress, no side-by-side comparison of faces, no posed mirror shots.",
       composition,
     ].filter(Boolean).join(" ");
     const img = await generateBackground(prompt, aspect, safeFallbackPrompt(brief?.niche, [d.colors?.background, d.colors?.accent].filter(Boolean).join(" and ")) + ` ${composition}`);

@@ -102,6 +102,9 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
   const chalk = look.bg === "chalk";
   const paper = look.bg === "paper";
   const tweet = look.bg === "tweet";
+  // "mistakes / avoid / don't" slides get ✕ markers and a warning icon, never a ✓
+  const negative = /\b(mistakes?|avoid|don'?t|do not|never|not to|stop|red flags?|wrong|warning|dangers?)\b/i.test(`${slide.heading} ${slide.kicker ?? ""}`);
+  const DANGER = "#E5484D";
   // Chalkboard: a numbered tip ("Tip 2", "Step 3", "2.") gets a round number badge instead of a kicker
   const tipNo = chalk ? (slide.kicker?.match(/(\d+)/)?.[1] ?? slide.heading.match(/^\s*(\d+)[.)]\s/)?.[1] ?? null) : null;
   const fullBleed = hasImg && (kind === "hook" || slide.layout === "center");
@@ -202,7 +205,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
                 : highlightField
                 ? { textDecoration: "underline", textDecorationThickness: Math.max(4, headSize * 0.06), textUnderlineOffset: headSize * 0.12 }
                 : fullBleed
-                ? { color: accent === "#FFFFFF" ? "#FFFFFF" : accent, filter: "brightness(1.25)" }
+                ? { background: accent, color: onAccent, padding: "0 0.14em", borderRadius: 6, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" as never }
                 : { color: accent, background: `linear-gradient(180deg, transparent 62%, ${alpha(accent, 0.18)} 62%)`, padding: "0 0.04em" }
             }
           >
@@ -216,7 +219,8 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
   );
 
   // ---------- slide icon ----------
-  const iconKey = ((slide.style?.icon as SlideIcon | undefined) && SLIDE_ICONS[slide.style!.icon as SlideIcon] ? slide.style!.icon : defaultIcon(kind, `${slide.heading} ${slide.kicker ?? ""}`)) as SlideIcon;
+  const pickedIcon = (slide.style?.icon as SlideIcon | undefined) && SLIDE_ICONS[slide.style!.icon as SlideIcon] ? (slide.style!.icon as SlideIcon) : null;
+  const iconKey = (negative && (!pickedIcon || pickedIcon === "check") ? "alert" : pickedIcon ?? defaultIcon(kind, `${slide.heading} ${slide.kicker ?? ""}`)) as SlideIcon;
   const noIcon = slide.style?.icon === "none" || tweet;
   const showIconTile = !noIcon && !chalk && !fullBleed && !split && (kind === "statement" || kind === "highlight" || (kind === "hook" && !hasImg));
   const iconTile = showIconTile ? (
@@ -236,6 +240,12 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
       <Icon d={SLIDE_ICONS[iconKey]} size={54 * fit} color={highlightField ? onAccent : accent} stroke={2.4} />
     </div>
   ) : null;
+  const iconTileCta =
+    !noIcon && !chalk && !fullBleed ? (
+      <div style={{ width: 104 * fit, height: 104 * fit, borderRadius: Math.min(32, look.radius + 8) * fit, display: "grid", placeItems: "center", background: alpha(accent, 0.12), border: `2px solid ${alpha(accent, 0.25)}`, flexShrink: 0 }}>
+        <Icon d={SLIDE_ICONS[pickedIcon ?? "heart"]} size={54 * fit} color={accent} stroke={2.4} />
+      </div>
+    ) : null;
   // small icon before the kicker on list-style slides
   const kickerIcon = !noIcon && !chalk && !showIconTile && !fullBleed && kind !== "cta" && kind !== "hook";
   const dashedRule = (
@@ -339,7 +349,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
     </div>
   );
 
-  const marker = (n: number | null, icon?: string, tone: "accent" | "muted" = "accent") => (
+  const marker = (n: number | null, icon?: string, tone: "accent" | "muted" | "danger" = "accent") => (
     <div
       style={{
         width: 58 * fit,
@@ -348,14 +358,14 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
         borderRadius: look.cards === "rule" ? 4 : 999,
         display: "grid",
         placeItems: "center",
-        background: tone === "accent" ? accent : alpha(ink, 0.1),
-        color: tone === "accent" ? onAccent : ink,
+        background: tone === "accent" ? accent : tone === "danger" ? DANGER : alpha(ink, 0.1),
+        color: tone === "accent" ? onAccent : tone === "danger" ? "#FFFFFF" : ink,
         fontFamily: headFont,
         fontWeight: 700,
         fontSize: 28 * fit,
       }}
     >
-      {icon ? <Icon d={icon} size={30 * fit} color={tone === "accent" ? onAccent : ink} /> : n}
+      {icon ? <Icon d={icon} size={30 * fit} color={tone === "accent" ? onAccent : tone === "danger" ? "#FFFFFF" : ink} /> : n}
     </div>
   );
 
@@ -369,8 +379,8 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
             {body}
             <div style={{ display: "flex", flexDirection: "column", gap: 20 * fit, marginTop: 12 * fit }}>
               {items.map((it, i) => (
-                <div key={i} style={{ ...cardBase(), display: "flex", gap: 24 * fit, alignItems: "flex-start" }}>
-                  <span style={{ width: 14 * fit, height: 14 * fit, borderRadius: 99, background: accent, marginTop: 14 * fit, flexShrink: 0 }} />
+                <div key={i} style={{ ...cardBase(), display: "flex", gap: 24 * fit, alignItems: negative ? "center" : "flex-start" }}>
+                  {negative ? marker(null, I.cross, "danger") : <span style={{ width: 14 * fit, height: 14 * fit, borderRadius: 99, background: accent, marginTop: 14 * fit, flexShrink: 0 }} />}
                   <ItemText it={it} />
                 </div>
               ))}
@@ -402,7 +412,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
             <div style={{ display: "grid", gridTemplateColumns: items.length > 4 ? "1fr 1fr" : "1fr", gap: 16 * fit, marginTop: 8 * fit }}>
               {items.map((it, i) => (
                 <div key={i} style={{ ...cardBase(), display: "flex", gap: 20 * fit, alignItems: "flex-start" }}>
-                  {marker(null, I.check)}
+                  {negative ? marker(null, I.cross, "danger") : marker(null, I.check)}
                   <ItemText it={it} />
                 </div>
               ))}
@@ -455,12 +465,23 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
         );
       }
       case "cta":
+        // closing slide: a recap checklist so it is worth saving (never a near-empty page)
         return (
           <>
+            {items.length ? null : iconTileCta}
             {kicker}
             {heading}
+            {items.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 * fit, marginTop: 4 * fit }}>
+                {items.slice(0, 5).map((it, i) => (
+                  <div key={i} style={{ ...cardBase(), display: "flex", gap: 20 * fit, alignItems: "center" }}>
+                    {marker(null, I.check)}
+                    <ItemText it={it} />
+                  </div>
+                ))}
+              </div>
+            )}
             {body}
-
           </>
         );
       default:

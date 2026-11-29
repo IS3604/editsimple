@@ -39,7 +39,7 @@ const KIND_LABEL: Record<SlideKind, string> = {
   highlight: "Big statement",
   cta: "Closing / CTA",
 };
-const ITEM_KINDS: SlideKind[] = ["list", "steps", "checklist", "myth_fact", "comparison"];
+const ITEM_KINDS: SlideKind[] = ["list", "steps", "checklist", "myth_fact", "comparison", "cta"];
 
 const isNew = (id: string) => id.startsWith("new-");
 const normalize = (s: Slide): Slide => ({ ...s, kind: (s.kind ?? "statement") as SlideKind, items: Array.isArray(s.items) ? s.items : [], style: s.style ?? {} });
@@ -700,7 +700,7 @@ function SlideInspector({
     let next = items;
     if (kind === "myth_fact") next = [items[0] ?? { title: "Myth", text: "" }, items[1] ?? { title: "Fact", text: "" }].map((it, i) => ({ ...it, title: i ? "Fact" : "Myth" }));
     else if (kind === "comparison") next = [items[0] ?? { title: "Do", text: "" }, items[1] ?? { title: "Don't", text: "" }];
-    else if (ITEM_KINDS.includes(kind) && !items.length) next = [{ title: "First point", text: "" }, { title: "Second point", text: "" }, { title: "Third point", text: "" }];
+    else if (ITEM_KINDS.includes(kind) && kind !== "cta" && !items.length) next = [{ title: "First point", text: "" }, { title: "Second point", text: "" }, { title: "Third point", text: "" }];
     onChange({ kind, items: next, layout: kind === "hook" ? "center" : slide.layout === "center" ? "top" : slide.layout });
   };
 
@@ -738,7 +738,7 @@ function SlideInspector({
       {ITEM_KINDS.includes(slide.kind) && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[13px] font-medium">{slide.kind === "comparison" ? "Columns" : slide.kind === "myth_fact" ? "Myth and fact" : "Points"}</span>
+            <span className="text-[13px] font-medium">{slide.kind === "comparison" ? "Columns" : slide.kind === "myth_fact" ? "Myth and fact" : slide.kind === "cta" ? "Recap points" : "Points"}</span>
             {!fixedItems && items.length < 8 && (
               <button className="inline-flex items-center gap-1 text-xs font-medium text-accent" onClick={() => onChange({ items: [...items, { title: "", text: "" }] })}>
                 <Plus className="h-3 w-3" />Add point
