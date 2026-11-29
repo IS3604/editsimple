@@ -179,6 +179,7 @@ ${p.clientNotes ? `Client notes from the account manager: ${p.clientNotes}` : ""
 ${readersLine(p.niche, p.audienceType)}
 Make each topic specific, accurate and scroll-stopping (not "Tips for good health"): one clear subject per topic, no mixed themes, nothing that needs invented facts. Mix evergreen topics with timely ones. Proven formats: ${n.formats.join("; ")}.
 ${p.headlines.length ? `This week's real headlines in ${r.label} (use 2–3 for timely ideas; never invent news): ${p.headlines.slice(0, 15).map((h, i) => `[${i}] ${h}`).join(" | ")}` : ""}
+Titles name the exact subject and the action or stakes — never vague labels like "Injectable Market Trends".${p.audienceType === "pros" ? " Every idea is about the doctor's own social media content (what to post, what to stop posting, how to win patient trust online)." : ""}
 For each: topic (a sharp title ≤ 8 words), angle (what makes it different, ≤ 15 words), format, why (why this audience will save or share it, ≤ 15 words).
 JSON: {"ideas":[{"topic","angle","format","why"}]}`;
 }
@@ -204,13 +205,16 @@ JSON: {"sharper_topic","audiences":[],"objective","tone","keywords":[],"hooks":[
 export function trendIdeasPrompt(niche: Niche, market: MarketCode, headlines: { title: string; source: string }[], type: AudienceType = "public") {
   const n = { ...NICHES[niche], ...nicheFor(niche, type) };
   const r = rulesFor(niche, market);
+  const pros = type === "pros";
   return `These are real news headlines from the last 7 days in ${r.label} (index: title — source):
 ${headlines.map((h, i) => `[${i}] ${h.title} — ${h.source}`).join("\n")}
 
-We create content for ${n.whoPlural}. Turn the most relevant headlines into up to 8 Instagram post ideas that explain what the news means for ${type === "pros" ? `${NICHES[niche].pro.who} and their practices` : "ordinary people"}.
+We create content for ${n.whoPlural}. Give 8 Instagram post ideas for ${pros ? `${NICHES[niche].pro.who} — every idea is about THEIR SOCIAL MEDIA CONTENT (what to post, what to stop posting, how to explain this to patients online, how to win trust on Instagram/Reels/YouTube)` : "ordinary people, explaining what the news means for them"}.
 ${readersLine(niche, type)}
-Skip celebrity gossip, politics without a practical angle, and anything that needs speculation.
-For each: topic (sharp title ≤ 8 words), hook (cover line ≤ 7 words), format (one of: ${n.formats.join("; ")}), why_now (what happened, briefly), headline_refs (indexes used).
+Use a headline ONLY if it is clearly about ${niche === "legal" ? "law, lawyers or legal rights" : "aesthetic medicine, dermatology, cosmetic treatments, or doctors/clinics on social media"}. Ignore crime and theft stories, company earnings, market-size forecasts and press releases, supplements, celebrity gossip and politics. If fewer than 4 headlines qualify, fill the rest with strong evergreen ideas (headline_refs: []).
+Titles must be sharp and concrete — name the exact subject and the action or stakes, ≤ 8 words. Bad: "Injectable Market Trends", "Security Breach Lessons". Good: ${pros ? '"Stop posting AI before-and-after Reels", "3 Botox questions to answer on Instagram"' : '"Is the new skin booster worth it?", "What the FDA filler warning means for you"'}.
+Every claim must be accurate to the headline — never invent facts.
+For each: topic (title), hook (cover line ≤ 7 words), format (one of: ${n.formats.join("; ")}), why_now (≤ 20 words: what happened and why it matters ${pros ? "for a doctor's content" : "to the reader"}; for evergreen ideas say why it works), headline_refs (indexes used).
 JSON: {"ideas":[{"topic","hook","format","why_now","headline_refs":[]}]}`;
 }
 

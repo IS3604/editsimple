@@ -75,12 +75,12 @@ export const NICHES: Record<
         "Aesthetic doctors starting on social media", "Practice managers running marketing", "Cosmetic clinics in a competitive city",
       ],
       newsQueries: [
-        "\"med spa\" industry OR \"medical spa\" business",
-        "\"aesthetic practice\" OR \"aesthetics industry\"",
-        "dermatology practice OR \"dermatology group\"",
-        "\"plastic surgery\" practice OR \"cosmetic surgery\" industry",
-        "healthcare marketing OR \"patient acquisition\"",
-        "Botox OR injectables market OR FDA aesthetic",
+        "dermatologist Instagram OR TikTok OR \"social media\"",
+        "\"plastic surgeon\" TikTok OR Instagram OR \"social media\"",
+        "\"med spa\" marketing OR \"med spa\" social media",
+        "doctors \"social media\" patients trust OR misinformation",
+        "Botox OR filler OR \"skin booster\" trend FDA OR dermatologists warn",
+        "medical advertising rules OR \"before and after\" photos regulator OR FTC healthcare ads",
       ],
       youtubeQuery: "med spa marketing",
       formats: [

@@ -108,7 +108,7 @@ describe("posts for doctors (B2B) as well as patients", () => {
     expect(pro.audiences[0]).toMatch(/practice/i);
     expect(systemFor("medical", "US", "pros")).toContain("professionals, not their patients");
     expect(systemFor("medical", "US")).toContain("ordinary people");
-    expect(trendIdeasPrompt("medical", "US", [{ title: "t", source: "s" }], "pros")).toContain("and their practices");
+    expect(trendIdeasPrompt("medical", "US", [{ title: "t", source: "s" }], "pros")).toContain("THEIR SOCIAL MEDIA CONTENT");
     expect(ideasPrompt({ niche: "medical", market: "US", specialty: "", audience: "", headlines: [], audienceType: "pros" })).toContain("Mistakes doctors make on Instagram");
     const base = { niche: "medical" as const, market: "US" as const, specialty: "", topic: "YouTube for med spas", audience: "", objective: "education", tone: "", language: "English", platform: "instagram", slideCount: 5, keywords: [], templateLabel: "Studio" };
     expect(contentPrompt({ ...base, audienceType: "pros" })).toContain("write like a sharp colleague");
