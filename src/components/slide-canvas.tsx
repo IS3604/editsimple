@@ -100,6 +100,8 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
 
   const hasImg = !!bgUrl;
   const chalk = look.bg === "chalk";
+  const paper = look.bg === "paper";
+  const tweet = look.bg === "tweet";
   // Chalkboard: a numbered tip ("Tip 2", "Step 3", "2.") gets a round number badge instead of a kicker
   const tipNo = chalk ? (slide.kicker?.match(/(\d+)/)?.[1] ?? slide.heading.match(/^\s*(\d+)[.)]\s/)?.[1] ?? null) : null;
   const fullBleed = hasImg && (kind === "hook" || slide.layout === "center");
@@ -133,6 +135,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
     else base = len <= 36 ? 84 : len <= 60 ? 72 : 64;
     if (split) base *= 0.82;
     if (size === "1080x1080") base *= 0.9;
+    if (tweet) base *= 0.8; // reads like post text, not a poster
     return base * scale * fit * (headMeta.scale ?? 1);
   })();
   const bodyScale = slide.style?.bodyScale ?? 1;
@@ -194,7 +197,9 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
           <span
             key={i}
             style={
-              highlightField
+              paper && !fullBleed
+                ? { background: `linear-gradient(100deg, transparent 2%, ${alpha("#FFD84A", 0.85)} 4%, ${alpha("#FFD84A", 0.75)} 94%, transparent 97%)`, backgroundSize: "100% 46%", backgroundPosition: "0 82%", backgroundRepeat: "no-repeat", padding: "0 0.06em", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" as never }
+                : highlightField
                 ? { textDecoration: "underline", textDecorationThickness: Math.max(4, headSize * 0.06), textUnderlineOffset: headSize * 0.12 }
                 : fullBleed
                 ? { color: accent === "#FFFFFF" ? "#FFFFFF" : accent, filter: "brightness(1.25)" }
@@ -212,7 +217,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
 
   // ---------- slide icon ----------
   const iconKey = ((slide.style?.icon as SlideIcon | undefined) && SLIDE_ICONS[slide.style!.icon as SlideIcon] ? slide.style!.icon : defaultIcon(kind, `${slide.heading} ${slide.kicker ?? ""}`)) as SlideIcon;
-  const noIcon = slide.style?.icon === "none";
+  const noIcon = slide.style?.icon === "none" || tweet;
   const showIconTile = !noIcon && !chalk && !fullBleed && !split && (kind === "statement" || kind === "highlight" || (kind === "hook" && !hasImg));
   const iconTile = showIconTile ? (
     <div
@@ -492,6 +497,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
             </>
           );
         case "bold":
+        case "impact":
           return <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 22, background: accent }} />;
         case "mesh":
         case "noir":
@@ -543,6 +549,14 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
   const backdrop = (() => {
     if (brandBg) return null; // imported branded background replaces template decoration
     if (chalk) return chalkLayer();
+    if (tweet) return null;
+    if (paper && !fullBleed)
+      return (
+        <>
+          <div style={{ position: "absolute", inset: 0, backgroundImage: `repeating-linear-gradient(180deg, transparent 0, transparent 61px, ${alpha("#5B8BD9", 0.22)} 61px, ${alpha("#5B8BD9", 0.22)} 63px)`, backgroundPosition: "0 40px" }} />
+          <div style={{ position: "absolute", top: 0, bottom: 0, left: P - 34, width: 3, background: alpha("#E4572E", 0.45) }} />
+        </>
+      );
     if (highlightField)
       return (
         <>
@@ -569,7 +583,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
         return <div style={{ position: "absolute", left: P, right: P, top: h * 0.28, height: 3, background: accent }} />;
       if (design.template === "clinic")
         return <div style={{ position: "absolute", width: 760, height: 760, right: -300, bottom: -260, borderRadius: "46% 54% 42% 58%", background: alpha(accent, 0.12) }} />;
-      if (design.template === "bold") return <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 24, background: accent }} />;
+      if (design.template === "bold" || design.template === "impact") return <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 24, background: accent }} />;
       return <div style={{ position: "absolute", width: 560, height: 560, right: -200, bottom: -200, borderRadius: "50%", background: accent }} />;
     }
     if (fullBleed) return meshBg;
@@ -594,6 +608,32 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
     <img src={logoUrl!} alt="" style={{ height: design.logoSize * 0.7, maxWidth: design.logoSize * 2.6, objectFit: "contain", display: "block" }} />
   );
   const identity = design.name || design.handle;
+
+  // "Tweet" template: profile row like a post on X
+  const tweetName = design.name || design.handle?.replace(/^@/, "") || "Your name";
+  const tweetHandle = design.handle ? (design.handle.startsWith("@") ? design.handle : `@${design.handle}`) : "";
+  const tweetProfile = (
+    <div style={{ display: "flex", alignItems: "center", gap: 22 * fit, flexShrink: 0 }}>
+      <div style={{ width: 104 * fit, height: 104 * fit, borderRadius: 999, overflow: "hidden", background: alpha(accent, 0.14), display: "grid", placeItems: "center", flexShrink: 0, border: `2px solid ${hair}` }}>
+        {logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt="" crossOrigin="anonymous" style={{ width: "78%", height: "78%", objectFit: "contain" }} />
+        ) : (
+          <span style={{ fontFamily: bodyFont, fontWeight: 700, fontSize: 44 * fit, color: accent }}>{tweetName.slice(0, 1).toUpperCase()}</span>
+        )}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 10, fontFamily: bodyFont, fontWeight: 700, fontSize: 36 * fit, color: ink }}>
+          {tweetName}
+          <svg width={34 * fit} height={34 * fit} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
+            <path d="M12 1.5l2.6 2 3.2-.4 1.2 3 3 1.2-.4 3.2 2 2.6-2 2.6.4 3.2-3 1.2-1.2 3-3.2-.4-2.6 2-2.6-2-3.2.4-1.2-3-3-1.2.4-3.2-2-2.6 2-2.6-.4-3.2 3-1.2 1.2-3 3.2.4z" fill={accent} />
+            <path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+        {tweetHandle && <span style={{ fontFamily: bodyFont, fontSize: 30 * fit, color: muted }}>{tweetHandle}</span>}
+      </div>
+    </div>
+  );
 
   const contentAlign: React.CSSProperties =
     kind === "highlight"
@@ -647,7 +687,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 18, minHeight: 40 }}>
-          {logoTop ? logoEl : identity ? <span style={{ fontWeight: 650, opacity: 0.9 }}>{identity}</span> : null}
+          {tweet && !fullBleed ? null : logoTop ? logoEl : identity ? <span style={{ fontWeight: 650, opacity: 0.9 }}>{identity}</span> : null}
         </div>
         {chalk ? (
           <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1.25, fontSize: 24, fontVariantNumeric: "tabular-nums" }}>
@@ -678,6 +718,7 @@ export const SlideCanvas = forwardRef<HTMLDivElement, Props>(function SlideCanva
         }}
       >
         <div ref={box} style={{ flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", gap, ...contentAlign }}>
+          {tweet && !fullBleed && tweetProfile}
           {content}
         </div>
         {framed && (

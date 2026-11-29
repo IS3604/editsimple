@@ -6,12 +6,28 @@ import { PageHeader } from "@/components/app-shell";
 import { Button, Empty, ErrorBanner, Input, Segmented, Skeleton } from "@/components/ui";
 import { ProjectCard, type ProjectListItem } from "@/components/project-card";
 import { api } from "@/lib/api-client";
+import { useConfirm } from "@/components/feedback";
 
 export default function ProjectsPage() {
   const [items, setItems] = useState<ProjectListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "ready" | "open">("all");
+
+  const [dialog, confirm] = useConfirm();
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const remove = async (p: ProjectListItem) => {
+    if (!(await confirm({ title: "Delete this post?", text: `“${p.title}” and its slides, images and captions will be removed for everyone. This can't be undone.`, label: "Delete", danger: true }))) return;
+    setDeleting(p.id);
+    try {
+      await api(`/api/projects/${p.id}`, { method: "DELETE" });
+      setItems((xs) => (xs ?? []).filter((x) => x.id !== p.id));
+    } catch (e) {
+      setError(`Couldn't delete: ${(e as Error).message}`);
+    } finally {
+      setDeleting(null);
+    }
+  };
 
   const load = () => api<{ projects: ProjectListItem[] }>("/api/projects").then((r) => setItems(r.projects)).catch((e) => setError(e.message));
   useEffect(() => {
@@ -24,6 +40,7 @@ export default function ProjectsPage() {
 
   return (
     <div>
+      {dialog}
       <PageHeader
         title="Posts"
         subtitle="Everything your team has made for clients. Unfinished posts pick up where they stopped."
@@ -43,7 +60,7 @@ export default function ProjectsPage() {
             <Segmented value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "ready", label: "Ready" }, { value: "open", label: "Unfinished" }]} />
           </div>
           <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
-            {shown.map((p) => <ProjectCard key={p.id} p={p} />)}
+            {shown.map((p) => <ProjectCard key={p.id} p={p} onDelete={remove} deleting={deleting === p.id} />)}
           </div>
         </>
       )}

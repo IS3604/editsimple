@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ImageIcon } from "lucide-react";
+import { ImageIcon, Loader2, Trash2 } from "lucide-react";
 import { assetUrlClient } from "@/lib/asset-url";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +24,7 @@ const STATUS: Record<ProjectListItem["status"], { label: string; cls: string }> 
   draft: { label: "Draft", cls: "bg-neutral-300" },
 };
 
-export function ProjectCard({ p, compact }: { p: ProjectListItem; compact?: boolean }) {
+export function ProjectCard({ p, compact, onDelete, deleting }: { p: ProjectListItem; compact?: boolean; onDelete?: (p: ProjectListItem) => void; deleting?: boolean }) {
   const first = [...(p.slides ?? [])].sort((a, b) => a.position - b.position)[0];
   const thumb = first?.render_path ?? null;
   const st = STATUS[p.status] ?? STATUS.draft;
@@ -38,6 +38,22 @@ export function ProjectCard({ p, compact }: { p: ProjectListItem; compact?: bool
           <div className="grid h-full place-items-center">
             <ImageIcon className="h-7 w-7 opacity-25" />
           </div>
+        )}
+        {onDelete && (
+          <button
+            type="button"
+            aria-label={`Delete “${p.title}”`}
+            title="Delete post"
+            disabled={deleting}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onDelete(p);
+            }}
+            className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-lg bg-black/55 text-white opacity-100 backdrop-blur transition hover:bg-rose-600 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+          >
+            {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+          </button>
         )}
       </div>
       <div className={cn("pt-2.5", compact && "pt-2")}>

@@ -51,7 +51,7 @@ export type TemplateSpec = {
   fontBody: Design["fontBody"];
   /** visual treatment flags read by SlideCanvas */
   look: {
-    bg: "flat" | "mesh" | "glow" | "chalk";
+    bg: "flat" | "mesh" | "glow" | "chalk" | "tweet" | "paper";
     cards: "outline" | "filled" | "glass" | "rule";
     headingWeight: number;
     tracking: string;
@@ -119,6 +119,42 @@ export const TEMPLATES: Record<Design["template"], TemplateSpec> = {
     colors: { background: "#2A2928", text: "#FFFFFF", accent: "#F58A3D", surface: "#353331" },
     fontHeading: "poppins", fontBody: "montserrat",
     look: { bg: "chalk", cards: "rule", headingWeight: 700, tracking: "-0.01em", radius: 10 },
+  },
+  tweet: {
+    label: "Tweet",
+    description: "Looks like a post on X — profile, name and plain text",
+    colors: { background: "#FFFFFF", text: "#0F1419", accent: "#1D9BF0", surface: "#F7F9F9" },
+    fontHeading: "geist", fontBody: "geist",
+    look: { bg: "tweet", cards: "rule", headingWeight: 600, tracking: "-0.02em", radius: 18 },
+  },
+  paper: {
+    label: "Notebook",
+    description: "Ruled paper with marker highlights, like handwritten notes",
+    colors: { background: "#FBF7EE", text: "#1F1D1A", accent: "#E4572E", surface: "#FFFFFF" },
+    fontHeading: "bricolage", fontBody: "geist",
+    look: { bg: "paper", cards: "rule", headingWeight: 750, tracking: "-0.03em", radius: 12 },
+  },
+  impact: {
+    label: "Impact",
+    description: "Black and yellow, loud condensed headlines",
+    colors: { background: "#0B0B0B", text: "#FFFFFF", accent: "#FFD60A", surface: "#1A1A1A" },
+    fontHeading: "bebas", fontBody: "geist",
+    look: { bg: "flat", cards: "outline", headingWeight: 400, tracking: "0.01em", radius: 14 },
+  },
+  blush: {
+    label: "Blush",
+    description: "Soft pink and elegant serif, made for skin and beauty",
+    colors: { background: "#FCEEEA", text: "#2B1B1E", accent: "#C2456B", surface: "#FFFFFF" },
+    fontHeading: "playfair", fontBody: "geist",
+    look: { bg: "flat", cards: "filled", headingWeight: 600, tracking: "-0.02em", radius: 32 },
+    bestFor: "medical",
+  },
+  sunset: {
+    label: "Sunset",
+    description: "Warm peach-to-coral glow with frosted cards",
+    colors: { background: "#FFF1E6", text: "#2A1530", accent: "#FF5E3A", surface: "#FFFFFF" },
+    fontHeading: "sora", fontBody: "geist",
+    look: { bg: "mesh", cards: "glass", headingWeight: 700, tracking: "-0.04em", radius: 30 },
   },
 };
 

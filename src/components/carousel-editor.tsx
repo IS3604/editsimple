@@ -19,6 +19,7 @@ import { SLIDE_ICON_KEYS } from "@/lib/slide-icons";
 import { NICHES, nicheOf } from "@/lib/niches";
 import { DesignSchema, STAGES, type Design, type Slide, type SlideItem, type SlideKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/feedback";
 
 type Project = {
   id: string; title: string; platform: "instagram" | "linkedin" | "both"; slide_count: number; size: SlideSize;
@@ -53,6 +54,19 @@ const stageIndex = (stage: number) => (stage < 1 ? 0 : stage < 3 ? 1 : stage < 4
 
 export function CarouselEditor({ projectId }: { projectId: string }) {
   const router = useRouter();
+  const [confirmDialog, confirm] = useConfirm();
+  const [deletingPost, setDeletingPost] = useState(false);
+  async function deletePost() {
+    if (!(await confirm({ title: "Delete this post?", text: "Its slides, images and captions will be removed for everyone. This can't be undone.", label: "Delete", danger: true }))) return;
+    setDeletingPost(true);
+    try {
+      await api(`/api/projects/${projectId}`, { method: "DELETE" });
+      router.push("/projects");
+    } catch (e) {
+      setError(`Couldn't delete: ${(e as Error).message}`);
+      setDeletingPost(false);
+    }
+  }
   const params = useSearchParams();
   const [bundle, setBundle] = useState<Bundle | null>(null);
   const [slides, setSlides] = useState<Slide[]>([]);
@@ -391,6 +405,7 @@ export function CarouselEditor({ projectId }: { projectId: string }) {
 
   return (
     <div data-niche={niche} className="space-y-5">
+      {confirmDialog}
       {/* top bar */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <Link href="/projects" className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground" aria-label="Back to projects">
@@ -407,6 +422,9 @@ export function CarouselEditor({ projectId }: { projectId: string }) {
           {running ? "Generating…" : saveState === "saved" ? <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" />Saved</span> : saveState === "saving" ? "Saving…" : "Unsaved"}
         </span>
         <ExportMenu disabled={!slides.length || running} exporting={exporting} onExport={exportAs} />
+        <Button variant="outline" size="icon" onClick={deletePost} disabled={running || deletingPost} aria-label="Delete post" title="Delete post">
+          {deletingPost ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+        </Button>
       </div>
 
       <ErrorBanner error={error} />
