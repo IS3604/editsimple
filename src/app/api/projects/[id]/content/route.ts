@@ -65,7 +65,7 @@ export const POST = handle(async (_req: Request, { params }: Ctx) => {
     });
 
     // Editor pass — skipped if we're close to the function time limit; the draft is still good.
-    if (Date.now() - started < 22_000) {
+    if (Date.now() - started < 60_000) {
       try {
         content = await chatJSON({
           system: systemFor(niche, market, audienceTypeOf(brief.audience_type)),

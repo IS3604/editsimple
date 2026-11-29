@@ -374,6 +374,7 @@ Quality bar — every slide must pass:
 - Specific: names a real ${pros ? "practice situation, channel, metric, patient question, workflow or rule" : "situation, treatment, symptom, document, right, deadline or habit"} relevant to ${r.label}. No vague advice ("stay healthy", "know your rights", "consult a professional" as the only point).
 - Accurate and balanced: describe typical ranges ("often", "usually", "for many people") rather than promises; no invented numbers.
 - One idea per slide. Readers should learn things they can act on today.
+- Grammar: every line is grammatically correct, with correct spelling, punctuation, subject–verb agreement and articles; consistent tense; proper capitalisation of names (Botox, FDA, Instagram). Headings may be punchy fragments, but never broken English.
 - The cover must make the target person feel "this is about me" and promise exactly what the slides deliver.
 
 ${structureFor(p.slideCount, focus.subject)}
@@ -421,6 +422,7 @@ Improve it. Checklist:
 3. Remove anything that could be an invented statistic, fake case or statute, or a promise of outcome.
 4. Compliance: ${rulesFor(niche, market).rules}
 5. Respect each kind's length limits so text fits on a 1080px slide.
+5b. Proofread every field (kicker, heading, body, items): fix grammar, spelling, punctuation and capitalisation. Keep *emphasis* asterisks in place.
 6. Make the ending earn a save or share.
 ${keywords.length ? `7. The post must stay about exactly this topic: ${keywords.map((k) => `"${k}"`).join(", ")}. Don't drift to another subject or mix in a second one.\n` : ""}Keep the same JSON shape and the same number of slides. Return the improved JSON only.`;
 }
@@ -447,6 +449,7 @@ Tone: ${p.tone}. Language: ${p.language}. Target keyword(s): ${p.keywords.join("
 ${p.instruction ? `Editor's instruction: ${p.instruction}` : "Make it sharper, more specific and more useful than the current version."}
 Keep kind "${p.kind}" unless the instruction asks otherwise.
 Plain words a 14-year-old understands; explain any technical term; the heading must state the slide's point on its own.
+Grammar: every line is grammatically correct, with correct spelling, punctuation, subject–verb agreement and articles; consistent tense; proper capitalisation of names (Botox, FDA, Instagram).
 ${KIND_GUIDE}
 Wrap the 1–3 key words of the heading in *asterisks*. icon: one of ${SLIDE_ICON_KEYS.join(", ")}.
 JSON: {"kind","role","kicker","heading","body","items":[{"title","text"}],"visual_prompt","icon"}`;
@@ -478,5 +481,6 @@ Slides: ${JSON.stringify(p.slides)}
 Keywords: ${p.keywords.join(", ")}. Hashtag ideas: ${p.hashtagIdeas.join(" ")}
 Compliance: ${r.rules}
 No hashtags inside "body". Hashtags start with #.
+Grammar: every line is grammatically correct, with correct spelling, punctuation, subject–verb agreement and articles; consistent tense; proper capitalisation of names (Botox, FDA, Instagram).
 JSON: {"body","hashtags":[...]}`;
 }
